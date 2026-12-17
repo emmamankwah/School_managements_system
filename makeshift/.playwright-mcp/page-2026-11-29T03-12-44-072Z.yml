@@ -1,0 +1,119 @@
+- generic [ref=f3e101]:
+  - complementary [ref=f3e102]:
+    - button "E EduPulse School management" [ref=f3e103] [cursor=pointer]:
+      - generic [ref=f3e104]: E
+      - generic [ref=f3e105]:
+        - text: EduPulse
+        - generic [ref=f3e106]: School management
+    - generic [ref=f3e107]:
+      - generic [ref=f3e108]: A
+      - generic [ref=f3e109]:
+        - generic [ref=f3e110]: Adom Academy
+        - text: Accra · Ghana
+    - navigation [ref=f3e111]:
+      - button "• Overview" [ref=f3e112] [cursor=pointer]:
+        - generic [ref=f3e113]: •
+        - text: Overview
+      - button "• Students" [active] [ref=f3e114] [cursor=pointer]:
+        - generic [ref=f3e115]: •
+        - text: Students
+      - button "• Teachers" [ref=f3e116] [cursor=pointer]:
+        - generic [ref=f3e117]: •
+        - text: Teachers
+      - button "• Attendance" [ref=f3e118] [cursor=pointer]:
+        - generic [ref=f3e119]: •
+        - text: Attendance
+      - button "• Results" [ref=f3e120] [cursor=pointer]:
+        - generic [ref=f3e121]: •
+        - text: Results
+      - button "• Fees" [ref=f3e122] [cursor=pointer]:
+        - generic [ref=f3e123]: •
+        - text: Fees
+      - button "• Payments" [ref=f3e124] [cursor=pointer]:
+        - generic [ref=f3e125]: •
+        - text: Payments
+      - button "• Calendar" [ref=f3e126] [cursor=pointer]:
+        - generic [ref=f3e127]: •
+        - text: Calendar
+      - button "• Announcements" [ref=f3e128] [cursor=pointer]:
+        - generic [ref=f3e129]: •
+        - text: Announcements
+      - button "• Reports" [ref=f3e130] [cursor=pointer]:
+        - generic [ref=f3e131]: •
+        - text: Reports
+      - button "• Settings" [ref=f3e132] [cursor=pointer]:
+        - generic [ref=f3e133]: •
+        - text: Settings
+    - generic [ref=f3e134]:
+      - generic [ref=f3e135]: DA
+      - generic [ref=f3e136]:
+        - generic [ref=f3e137]: Dr. Ama Ofori
+        - generic [ref=f3e138]: Headmaster
+  - generic [ref=f3e139]:
+    - banner [ref=f3e140]:
+      - generic [ref=f3e141]: Adom Academy / Students
+      - generic [ref=f3e143]:
+        - button "Home" [ref=f3e144] [cursor=pointer]
+        - combobox [ref=f3e145]:
+          - option "Headmaster" [selected]
+          - option "Teacher"
+          - option "Student"
+          - option "Parent / Guardian"
+          - option "Bursar"
+        - generic [ref=f3e146]: DA
+    - main [ref=f3e147]:
+      - generic [ref=f3e212]:
+        - generic [ref=f3e213]:
+          - generic [ref=f3e214]: Adom Academy · 2026/27 Term 1
+          - heading "Students" [level=1] [ref=f3e215]
+          - paragraph [ref=f3e216]: Review and manage current school records.
+        - button "+ Add record" [ref=f3e218] [cursor=pointer]
+      - generic [ref=f3e219]:
+        - generic [ref=f3e220]:
+          - generic [ref=f3e221]:
+            - generic [ref=f3e222]: ⌕
+            - textbox "⌕" [ref=f3e223]:
+              - /placeholder: Search students
+          - button "Export CSV" [ref=f3e224] [cursor=pointer]
+        - table [ref=f3e226]:
+          - rowgroup [ref=f3e227]:
+            - row [ref=f3e228]:
+              - columnheader "ID" [ref=f3e229]
+              - columnheader "Name" [ref=f3e230]
+              - columnheader "Class" [ref=f3e231]
+              - columnheader "Guardian" [ref=f3e232]
+              - columnheader "Phone" [ref=f3e233]
+              - columnheader "Attendance" [ref=f3e234]
+              - columnheader "Status" [ref=f3e235]
+              - columnheader "Actions" [ref=f3e236]
+          - rowgroup [ref=f3e237]:
+            - row [ref=f3e238]:
+              - cell "EP-2024-001" [ref=f3e239]
+              - cell "Ama Serwaa Mensah" [ref=f3e240]
+              - cell "JHS 2" [ref=f3e241]
+              - cell "Kwame Mensah" [ref=f3e242]
+              - cell "024 555 0182" [ref=f3e243]
+              - cell "96%" [ref=f3e244]
+              - cell "Active" [ref=f3e245]
+              - cell [ref=f3e247]:
+                - button "Edit" [ref=f3e248] [cursor=pointer]
+            - row [ref=f3e249]:
+              - cell "EP-2024-002" [ref=f3e250]
+              - cell "Kofi Asante" [ref=f3e251]
+              - cell "JHS 2" [ref=f3e252]
+              - cell "Abena Asante" [ref=f3e253]
+              - cell "020 814 2093" [ref=f3e254]
+              - cell "89%" [ref=f3e255]
+              - cell "Active" [ref=f3e256]
+              - cell [ref=f3e258]:
+                - button "Edit" [ref=f3e259] [cursor=pointer]
+            - row [ref=f3e260]:
+              - cell "EP-2024-003" [ref=f3e261]
+              - cell "Abena Owusu" [ref=f3e262]
+              - cell "Primary 6" [ref=f3e263]
+              - cell "Daniel Owusu" [ref=f3e264]
+              - cell "055 720 4108" [ref=f3e265]
+              - cell "98%" [ref=f3e266]
+              - cell "Active" [ref=f3e267]
+              - cell [ref=f3e269]:
+                - button "Edit" [ref=f3e270] [cursor=pointer]

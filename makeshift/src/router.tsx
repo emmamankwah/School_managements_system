@@ -1,0 +1,442 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  Navigate,
+  Outlet,
+  createHashHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  useBlocker,
+  useNavigate,
+  useParams,
+  useRouterState,
+  type RouterHistory,
+} from '@tanstack/react-router';
+import { DEFAULT_SETTINGS, NAV_BY_ROLE, PAGE_TO_SLUG, SLUG_TO_PAGE } from './data';
+import { useSchoolDbQuery, type StorageErrorHandler } from './queries';
+import LandingPage from './components/LandingPage';
+import LoginPage from './components/LoginPage';
+import PortalShell from './components/PortalShell';
+import DashboardView from './components/DashboardView';
+import RecordsView from './components/RecordsView';
+import ReportsPage from './components/ReportsPage';
+import SettingsPage from './components/SettingsPage';
+import { ConfirmModal, Toast } from './components/UiPrimitives';
+import type {
+  EduPulseDb,
+  PortalPage,
+  Role,
+  SchoolSettings,
+  ToastState,
+  ToastTone,
+} from './types';
+
+interface AppContextValue {
+  db: EduPulseDb;
+  settings: SchoolSettings;
+  role: Role;
+  setRole: (role: Role) => void;
+  hasUnsavedSettings: boolean;
+  setHasUnsavedSettings: (dirty: boolean) => void;
+  bypassNextUnsavedBlock: () => void;
+  showToast: (message: string, tone?: ToastTone) => void;
+  onStorageError: StorageErrorHandler;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+function useAppContext(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) {
+    throw new Error('useAppContext must be used inside RootLayout');
+  }
+  return ctx;
+}
+
+function RootLayout() {
+  const { data: db } = useSchoolDbQuery();
+  const [role, setRole] = useState<Role>('Headmaster');
+  const [hasUnsavedSettings, setHasUnsavedSettings] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  const toastTimerRef = useRef<number | null>(null);
+  const bypassBlockRef = useRef(false);
+
+  const showToast = useCallback((message: string, tone: ToastTone = 'default') => {
+    if (!message) return;
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ message, tone });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 3600);
+  }, []);
+
+  const dismissToast = useCallback(() => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
+  }, []);
+
+  const onStorageError = useCallback<StorageErrorHandler>(
+    (res) => {
+      showToast(
+        res.reason === 'QuotaExceededError'
+          ? 'Browser storage quota reached — changes could not be saved locally. Export a backup or trim snapshots.'
+          : 'Unable to save changes locally (browser storage restricted).',
+        'warning',
+      );
+    },
+    [showToast],
+  );
+
+  const bypassNextUnsavedBlock = useCallback(() => {
+    bypassBlockRef.current = true;
+    setHasUnsavedSettings(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const settings = db?.settings || DEFAULT_SETTINGS;
+
+  useEffect(() => {
+    const school = settings?.profile?.schoolName || 'EduPulse Ghana';
+    document.title = `${school} — EduPulse Ghana`;
+  }, [settings?.profile?.schoolName]);
+
+  // Block browser Back/Forward or direct hash route changes when Settings has unsaved edits
+  const blocker = useBlocker({
+    shouldBlockFn: ({ current, next }) => {
+      if (bypassBlockRef.current) {
+        bypassBlockRef.current = false;
+        return false;
+      }
+      if (!hasUnsavedSettings) return false;
+      return current.pathname !== next.pathname;
+    },
+    enableBeforeUnload: hasUnsavedSettings,
+    withResolver: true,
+  });
+
+  const handleConfirmBlockedNavigation = () => {
+    setHasUnsavedSettings(false);
+    if (blocker.status === 'blocked') {
+      blocker.proceed();
+    }
+  };
+
+  const handleCancelBlockedNavigation = () => {
+    if (blocker.status === 'blocked') {
+      blocker.reset();
+    }
+  };
+
+  return (
+    <AppContext.Provider
+      value={{
+        db,
+        settings,
+        role,
+        setRole,
+        hasUnsavedSettings,
+        setHasUnsavedSettings,
+        bypassNextUnsavedBlock,
+        showToast,
+        onStorageError,
+      }}
+    >
+      <Outlet />
+
+      <ConfirmModal
+        isOpen={blocker.status === 'blocked'}
+        title="Discard unsaved settings?"
+        message="You navigated away with unsaved changes on the Settings page. Leave and discard those edits?"
+        confirmLabel="Discard & leave"
+        cancelLabel="Stay on Settings"
+        tone="danger"
+        onConfirm={handleConfirmBlockedNavigation}
+        onCancel={handleCancelBlockedNavigation}
+      />
+
+      {toast && <Toast message={toast.message} tone={toast.tone} onDismiss={dismissToast} />}
+    </AppContext.Provider>
+  );
+}
+
+function LandingRoute() {
+  const { settings, role, setRole, bypassNextUnsavedBlock } = useAppContext();
+  const navigate = useNavigate();
+
+  const enterPortal = useCallback(
+    (nextRole: Role = role) => {
+      setRole(nextRole);
+      bypassNextUnsavedBlock();
+      void navigate({ to: '/portal' });
+      window.scrollTo(0, 0);
+    },
+    [role, setRole, bypassNextUnsavedBlock, navigate],
+  );
+
+  return (
+    <LandingPage
+      enter={enterPortal}
+      login={() => {
+        void navigate({ to: '/login' });
+        window.scrollTo(0, 0);
+      }}
+      settings={settings}
+    />
+  );
+}
+
+function LoginRoute() {
+  const { db, settings, role, setRole, bypassNextUnsavedBlock } = useAppContext();
+  const navigate = useNavigate();
+
+  const enterPortal = useCallback(
+    (nextRole: Role = role) => {
+      setRole(nextRole);
+      bypassNextUnsavedBlock();
+      void navigate({ to: '/portal' });
+      window.scrollTo(0, 0);
+    },
+    [role, setRole, bypassNextUnsavedBlock, navigate],
+  );
+
+  return (
+    <LoginPage
+      role={role}
+      setRole={setRole}
+      enter={enterPortal}
+      back={() => {
+        void navigate({ to: '/' });
+        window.scrollTo(0, 0);
+      }}
+      db={db}
+      settings={settings}
+    />
+  );
+}
+
+function resolvePageFromPathname(pathname: string): PortalPage {
+  const cleaned = pathname.replace(/\/+$/, '');
+  if (cleaned === '/portal' || cleaned === '/portal/overview') return 'Overview';
+  const match = cleaned.match(/^\/portal\/([^/]+)$/);
+  if (match) {
+    const mapped = SLUG_TO_PAGE[match[1].toLowerCase()];
+    if (mapped) return mapped;
+  }
+  return 'Overview';
+}
+
+function PortalLayoutRoute() {
+  const {
+    settings,
+    role,
+    setRole,
+    hasUnsavedSettings,
+    bypassNextUnsavedBlock,
+  } = useAppContext();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const currentPage = resolvePageFromPathname(pathname);
+
+  const navigateToPage = useCallback(
+    (nextPage: PortalPage) => {
+      const allowed = NAV_BY_ROLE[role] || [];
+      const targetPage: PortalPage = allowed.includes(nextPage) ? nextPage : 'Overview';
+      if (targetPage === 'Overview') {
+        void navigate({ to: '/portal' });
+      } else {
+        void navigate({
+          to: '/portal/$section',
+          params: { section: PAGE_TO_SLUG[targetPage] },
+        });
+      }
+    },
+    [role, navigate],
+  );
+
+  const handleRoleChange = useCallback(
+    (nextRole: Role) => {
+      setRole(nextRole);
+      void navigate({ to: '/portal' });
+    },
+    [setRole, navigate],
+  );
+
+  const handleHome = useCallback(() => {
+    void navigate({ to: '/' });
+    window.scrollTo(0, 0);
+  }, [navigate]);
+
+  return (
+    <PortalShell
+      role={role}
+      onRoleChange={handleRoleChange}
+      page={currentPage}
+      onPageChange={navigateToPage}
+      onHome={handleHome}
+      settings={settings}
+      hasUnsavedSettings={hasUnsavedSettings}
+      onDiscardSettings={bypassNextUnsavedBlock}
+    >
+      <Outlet />
+    </PortalShell>
+  );
+}
+
+function PortalOverviewRoute() {
+  const { db, settings, role } = useAppContext();
+  const navigate = useNavigate();
+
+  const go = useCallback(
+    (target: PortalPage) => {
+      const allowed = NAV_BY_ROLE[role] || [];
+      if (!allowed.includes(target) || target === 'Overview') {
+        void navigate({ to: '/portal' });
+        return;
+      }
+      void navigate({
+        to: '/portal/$section',
+        params: { section: PAGE_TO_SLUG[target] },
+      });
+    },
+    [role, navigate],
+  );
+
+  return <DashboardView go={go} role={role} db={db} settings={settings} />;
+}
+
+function PortalSectionRoute() {
+  const { section } = useParams({ from: '/portal/$section' });
+  const {
+    db,
+    settings,
+    role,
+    showToast,
+    onStorageError,
+    setHasUnsavedSettings,
+  } = useAppContext();
+  const navigate = useNavigate();
+
+  const page = SLUG_TO_PAGE[section.toLowerCase()];
+
+  if (!page || page === 'Overview') {
+    return <Navigate to="/portal" replace />;
+  }
+
+  const backToOverview = () => {
+    void navigate({ to: '/portal' });
+  };
+
+  if (page === 'Reports') {
+    return (
+      <ReportsPage
+        role={role}
+        db={db}
+        settings={settings}
+        showToast={showToast}
+        onStorageError={onStorageError}
+        onBackToOverview={backToOverview}
+      />
+    );
+  }
+
+  if (page === 'Settings') {
+    return (
+      <SettingsPage
+        role={role}
+        db={db}
+        settings={settings}
+        showToast={showToast}
+        onStorageError={onStorageError}
+        onDirtyChange={setHasUnsavedSettings}
+        onBackToOverview={backToOverview}
+      />
+    );
+  }
+
+  const allowed = NAV_BY_ROLE[role] || [];
+  if (!allowed.includes(page)) {
+    return <Navigate to="/portal" replace />;
+  }
+
+  return (
+    <RecordsView
+      role={role}
+      page={page}
+      db={db}
+      settings={settings}
+      showToast={showToast}
+      onStorageError={onStorageError}
+    />
+  );
+}
+
+function RootNotFound() {
+  return <Navigate to="/" replace />;
+}
+
+const rootRoute = createRootRoute({
+  component: RootLayout,
+  notFoundComponent: RootNotFound,
+});
+
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  component: LandingRoute,
+});
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/login',
+  component: LoginRoute,
+});
+
+const portalRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/portal',
+  component: PortalLayoutRoute,
+});
+
+const portalIndexRoute = createRoute({
+  getParentRoute: () => portalRoute,
+  path: '/',
+  component: PortalOverviewRoute,
+});
+
+const portalSectionRoute = createRoute({
+  getParentRoute: () => portalRoute,
+  path: '$section',
+  component: PortalSectionRoute,
+});
+
+export const routeTree = rootRoute.addChildren([
+  indexRoute,
+  loginRoute,
+  portalRoute.addChildren([portalIndexRoute, portalSectionRoute]),
+]);
+
+export function createAppRouter(history?: RouterHistory) {
+  return createRouter({
+    routeTree,
+    history: history ?? createHashHistory(),
+    defaultNotFoundComponent: RootNotFound,
+  });
+}
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: ReturnType<typeof createAppRouter>;
+  }
+}

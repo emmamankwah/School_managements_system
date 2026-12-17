@@ -1,0 +1,46 @@
+- generic [ref=f3e58]:
+  - navigation [ref=f3e59]:
+    - generic [ref=f3e60]:
+      - button "← Home" [ref=f3e61] [cursor=pointer]
+      - generic [ref=f3e62]:
+        - generic [ref=f3e63]: E
+        - generic [ref=f3e64]: EduPulse
+  - main [ref=f3e65]:
+    - generic [ref=f3e66]:
+      - generic [ref=f3e67]:
+        - generic [ref=f3e68]: Secure school workspace
+        - heading "Welcome to your school portal" [level=1] [ref=f3e69]
+        - paragraph [ref=f3e70]: Choose a demo persona to explore the experience for each member of your school community.
+      - generic [ref=f3e71]:
+        - generic [ref=f3e72]:
+          - generic [ref=f3e73]: Students
+          - strong [ref=f3e74]: 1,284
+          - text: Active enrolments
+        - generic [ref=f3e75]:
+          - generic [ref=f3e76]: Attendance
+          - strong [ref=f3e77]: 94.6%
+          - text: This term
+        - generic [ref=f3e78]:
+          - generic [ref=f3e79]: Fees
+          - strong [ref=f3e80]: 71.8%
+          - text: Collected
+    - generic [ref=f3e81]:
+      - generic [ref=f3e82]:
+        - generic [ref=f3e83]: Universal portal login
+        - heading "Sign in to Adom Academy" [level=2] [ref=f3e84]
+      - generic [ref=f3e85]:
+        - button "Headmaster" [ref=f3e86] [cursor=pointer]
+        - button "Teacher" [ref=f3e87] [cursor=pointer]
+        - button "Student" [ref=f3e88] [cursor=pointer]
+        - button "Parent" [ref=f3e89] [cursor=pointer]
+        - button "Bursar" [ref=f3e90] [cursor=pointer]
+      - generic [ref=f3e91]:
+        - generic [ref=f3e92]:
+          - generic [ref=f3e93]: Institution code
+          - textbox "Institution code" [ref=f3e94]: adom.edupulse.gh
+        - generic [ref=f3e95]:
+          - generic [ref=f3e96]: Password
+          - generic [ref=f3e97]:
+            - textbox "Password Show" [ref=f3e98]: demo-password
+            - button "Show" [ref=f3e99] [cursor=pointer]
+        - button "Enter Headmaster portal" [ref=f3e100] [cursor=pointer]

@@ -1,0 +1,195 @@
+- generic [ref=f5e3]:
+  - navigation [ref=f5e4]:
+    - generic [ref=f5e5]:
+      - generic [ref=f5e6]:
+        - generic [ref=f5e7]: E
+        - generic [ref=f5e8]:
+          - text: EduPulse
+          - generic [ref=f5e9]: School management
+      - generic [ref=f5e10]:
+        - button "Sign in" [ref=f5e11] [cursor=pointer]
+        - button "Explore demo" [ref=f5e12] [cursor=pointer]
+  - main [ref=f5e13]:
+    - generic [ref=f5e15]:
+      - generic [ref=f5e16]: Built for Ghanaian schools
+      - heading "The Operating System for Ghana’s Next Generation of Schools." [level=1] [ref=f5e17]
+      - paragraph [ref=f5e18]: Overcoming the four core bottlenecks in Ghanaian school management with one connected workspace for enrolment, academics, fees, attendance, staff, and parent communication.
+      - generic [ref=f5e19]:
+        - button "Open school dashboard" [ref=f5e20] [cursor=pointer]
+        - button "Sign in to a portal" [ref=f5e21] [cursor=pointer]
+      - generic [ref=f5e22]:
+        - generic [ref=f5e23]:
+          - generic [ref=f5e24]: 490+
+          - generic [ref=f5e25]: Schools supported
+          - text: Active institutions on one platform
+        - generic [ref=f5e26]:
+          - generic [ref=f5e27]: "18"
+          - generic [ref=f5e28]: Core modules
+          - text: One connected school workspace
+        - generic [ref=f5e29]:
+          - generic [ref=f5e30]: GHC 85M
+          - generic [ref=f5e31]: Fees processed
+          - text: Tracked transparently in cedis
+        - generic [ref=f5e32]:
+          - generic [ref=f5e33]: 99.4%
+          - generic [ref=f5e34]: Platform uptime
+          - text: Reliable access all term
+        - generic [ref=f5e35]:
+          - generic [ref=f5e36]: < 48 Hrs
+          - generic [ref=f5e37]: Setup time
+          - text: Ready before the first bell
+    - generic [ref=f5e39]:
+      - generic [ref=f5e40]:
+        - generic [ref=f5e41]: Stakeholder coverage
+        - heading "A Dedicated Workspace for Every Stakeholder" [level=2] [ref=f5e42]
+        - paragraph [ref=f5e43]: Headmasters, teachers, students, parents, and bursars see the records and actions that matter to them.
+      - generic [ref=f5e44]:
+        - article [ref=f5e45]:
+          - generic [ref=f5e46]:
+            - generic [ref=f5e47]: H
+            - heading "Headmaster" [level=3] [ref=f5e48]
+            - paragraph [ref=f5e49]: Focused records, timely updates, and the information needed to take the next step.
+          - button "Open portal" [ref=f5e50] [cursor=pointer]
+        - article [ref=f5e51]:
+          - generic [ref=f5e52]:
+            - generic [ref=f5e53]: T
+            - heading "Teacher" [level=3] [ref=f5e54]
+            - paragraph [ref=f5e55]: Focused records, timely updates, and the information needed to take the next step.
+          - button "Open portal" [ref=f5e56] [cursor=pointer]
+        - article [ref=f5e57]:
+          - generic [ref=f5e58]:
+            - generic [ref=f5e59]: S
+            - heading "Student" [level=3] [ref=f5e60]
+            - paragraph [ref=f5e61]: Focused records, timely updates, and the information needed to take the next step.
+          - button "Open portal" [ref=f5e62] [cursor=pointer]
+        - article [ref=f5e63]:
+          - generic [ref=f5e64]:
+            - generic [ref=f5e65]: P
+            - heading "Parent / Guardian" [level=3] [ref=f5e66]
+            - paragraph [ref=f5e67]: Focused records, timely updates, and the information needed to take the next step.
+          - button "Open portal" [ref=f5e68] [cursor=pointer]
+        - article [ref=f5e69]:
+          - generic [ref=f5e70]:
+            - generic [ref=f5e71]: B
+            - heading "Bursar" [level=3] [ref=f5e72]
+            - paragraph [ref=f5e73]: Focused records, timely updates, and the information needed to take the next step.
+          - button "Open portal" [ref=f5e74] [cursor=pointer]
+    - generic [ref=f5e76]:
+      - generic [ref=f5e77]:
+        - generic [ref=f5e78]: National readiness
+        - heading "Built Specifically for Ghana’s National Educational Infrastructure" [level=2] [ref=f5e79]
+        - paragraph [ref=f5e80]: Work with familiar terms, classes, fee structures, and guardian relationships instead of forcing a generic system onto your school.
+        - list [ref=f5e81]:
+          - listitem [ref=f5e82]: ✓ Ghanaian academic terms and class levels
+          - listitem [ref=f5e83]: ✓ GHS fee billing and Mobile Money reconciliation
+          - listitem [ref=f5e84]: ✓ Guardian-linked student records
+          - listitem [ref=f5e85]: ✓ Auditable announcements and attendance history
+      - generic [ref=f5e87]:
+        - generic [ref=f5e88]:
+          - generic [ref=f5e89]:
+            - generic [ref=f5e90]: Term
+            - generic [ref=f5e91]: 2026/27 Term 1
+          - generic [ref=f5e92]:
+            - generic [ref=f5e93]: Students
+            - generic [ref=f5e94]: 1,284
+          - generic [ref=f5e95]:
+            - generic [ref=f5e96]: Attendance
+            - generic [ref=f5e97]: 94.6%
+          - generic [ref=f5e98]:
+            - generic [ref=f5e99]: Fees collected
+            - generic [ref=f5e100]: 71.8%
+        - paragraph [ref=f5e101]: One trusted record for leadership, teaching, families, and finance.
+    - generic [ref=f5e103]:
+      - generic [ref=f5e104]:
+        - generic [ref=f5e105]:
+          - generic [ref=f5e106]: School confidence
+          - heading "Endorsed by Ghana’s Foremost Schools" [level=2] [ref=f5e107]
+          - paragraph [ref=f5e108]: Built for the daily realities of school administration in Ghana.
+        - generic [ref=f5e109]:
+          - generic [ref=f5e110]: Adom Academy
+          - generic [ref=f5e111]: Accra
+          - generic [ref=f5e112]: Ghana
+      - generic [ref=f5e113]:
+        - paragraph [ref=f5e114]: “EduPulse gives our leadership team one dependable view of every classroom, invoice, and announcement. Decisions that used to take days now take minutes.”
+        - generic [ref=f5e115]:
+          - generic [ref=f5e116]: AO
+          - generic [ref=f5e117]:
+            - text: Dr. Ama Ofori
+            - generic [ref=f5e118]: Headmaster · Adom Academy
+    - generic [ref=f5e120]:
+      - generic [ref=f5e121]:
+        - generic [ref=f5e122]: Transparent Pricing in Ghana Cedi (GHC)
+        - heading "Simple plans that grow with your school" [level=2] [ref=f5e123]
+        - paragraph [ref=f5e124]: No hidden conversion rates. Pricing is shown in the currency your school already uses.
+      - generic [ref=f5e125]:
+        - article [ref=f5e126]:
+          - heading "Essential" [level=3] [ref=f5e127]
+          - paragraph [ref=f5e128]: Enrolment, attendance, results, and announcements for smaller schools.
+          - generic [ref=f5e129]:
+            - text: GHS 18
+            - generic [ref=f5e130]: / student / term
+          - list [ref=f5e131]:
+            - listitem [ref=f5e132]: ✓ Student and staff records
+            - listitem [ref=f5e133]: ✓ Attendance and results
+            - listitem [ref=f5e134]: ✓ Parent announcements
+          - button "Explore Essential" [ref=f5e135] [cursor=pointer]
+        - article [ref=f5e136]:
+          - generic [ref=f5e137]: Most popular
+          - heading "Complete" [level=3] [ref=f5e138]
+          - paragraph [ref=f5e139]: Add fees, payments, reports, and role workspaces for the whole school.
+          - generic [ref=f5e140]:
+            - text: GHS 32
+            - generic [ref=f5e141]: / student / term
+          - list [ref=f5e142]:
+            - listitem [ref=f5e143]: ✓ Everything in Essential
+            - listitem [ref=f5e144]: ✓ Fee invoices and Mobile Money payments
+            - listitem [ref=f5e145]: ✓ Reports and all five portals
+          - button "Open school dashboard" [ref=f5e146] [cursor=pointer]
+    - generic [ref=f5e149]:
+      - generic [ref=f5e150]:
+        - generic [ref=f5e151]: Get started
+        - heading "Modernize Your School Administration in Under 7 Days." [level=2] [ref=f5e152]
+        - paragraph [ref=f5e153]: Launch with a guided setup and give every stakeholder a clear place to work.
+      - generic [ref=f5e154]:
+        - button "Open school dashboard" [ref=f5e155] [cursor=pointer]
+        - button "Sign in to a portal" [ref=f5e156] [cursor=pointer]
+  - contentinfo [ref=f5e157]:
+    - generic [ref=f5e158]:
+      - generic [ref=f5e159]:
+        - generic [ref=f5e160]:
+          - generic [ref=f5e161]:
+            - generic [ref=f5e162]: E
+            - generic [ref=f5e163]:
+              - text: EduPulse
+              - generic [ref=f5e164]: School management
+          - paragraph [ref=f5e165]: One clear picture of every school workflow, built for Ghanaian schools.
+        - generic [ref=f5e166]:
+          - heading "Product" [level=4] [ref=f5e167]
+          - generic [ref=f5e168]:
+            - generic [ref=f5e169]: Students
+            - generic [ref=f5e170]: Attendance
+            - generic [ref=f5e171]: Results
+            - generic [ref=f5e172]: Fees
+        - generic [ref=f5e173]:
+          - heading "Portals" [level=4] [ref=f5e174]
+          - generic [ref=f5e175]:
+            - generic [ref=f5e176]: Headmaster
+            - generic [ref=f5e177]: Teacher
+            - generic [ref=f5e178]: Student
+            - generic [ref=f5e179]: Parent / Guardian
+            - generic [ref=f5e180]: Bursar
+        - generic [ref=f5e181]:
+          - heading "Contact" [level=4] [ref=f5e182]
+          - generic [ref=f5e183]:
+            - generic [ref=f5e184]: Adom Academy
+            - generic [ref=f5e185]: Accra · Ghana
+            - generic [ref=f5e186]: hello@adom.edupulse.gh
+      - generic [ref=f5e187]:
+        - generic [ref=f5e188]: Ready for every term
+        - generic [ref=f5e189]:
+          - generic [ref=f5e190]: GHS billing
+          - generic [ref=f5e191]: Mobile Money
+          - generic [ref=f5e192]: Role based access
+      - generic [ref=f5e193]:
+        - generic [ref=f5e194]: © 2026 EduPulse Ghana
+        - generic [ref=f5e195]: Built for Ghanaian schools

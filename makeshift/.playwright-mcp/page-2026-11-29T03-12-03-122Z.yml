@@ -1,0 +1,54 @@
+- generic [ref=f3e3]:
+  - navigation [ref=f3e4]:
+    - generic [ref=f3e5]:
+      - generic [ref=f3e6]:
+        - generic [ref=f3e7]: E
+        - generic [ref=f3e8]:
+          - text: EduPulse
+          - generic [ref=f3e9]: School management
+      - generic [ref=f3e10]:
+        - button "Sign in" [ref=f3e11] [cursor=pointer]
+        - button "Explore demo" [ref=f3e12] [cursor=pointer]
+  - main [ref=f3e13]:
+    - generic [ref=f3e15]:
+      - generic [ref=f3e16]: Built for Ghanaian schools
+      - heading "Every school workflow, one clear picture." [level=1] [ref=f3e17]
+      - paragraph [ref=f3e18]: Manage enrolment, academics, fees, attendance, staff, parent communication, and school operations from a responsive workspace.
+      - generic [ref=f3e19]:
+        - button "Open school dashboard" [ref=f3e20] [cursor=pointer]
+        - button "Sign in to a portal" [ref=f3e21] [cursor=pointer]
+    - generic [ref=f3e23]:
+      - generic [ref=f3e24]:
+        - generic [ref=f3e25]: Role based workspaces
+        - heading "One platform for every school community" [level=2] [ref=f3e26]
+      - generic [ref=f3e27]:
+        - article [ref=f3e28]:
+          - generic [ref=f3e29]:
+            - generic [ref=f3e30]: H
+            - heading "Headmaster" [level=3] [ref=f3e31]
+            - paragraph [ref=f3e32]: Focused records, timely updates, and the information needed to take the next step.
+          - button "Open portal" [ref=f3e33] [cursor=pointer]
+        - article [ref=f3e34]:
+          - generic [ref=f3e35]:
+            - generic [ref=f3e36]: T
+            - heading "Teacher" [level=3] [ref=f3e37]
+            - paragraph [ref=f3e38]: Focused records, timely updates, and the information needed to take the next step.
+          - button "Open portal" [ref=f3e39] [cursor=pointer]
+        - article [ref=f3e40]:
+          - generic [ref=f3e41]:
+            - generic [ref=f3e42]: S
+            - heading "Student" [level=3] [ref=f3e43]
+            - paragraph [ref=f3e44]: Focused records, timely updates, and the information needed to take the next step.
+          - button "Open portal" [ref=f3e45] [cursor=pointer]
+        - article [ref=f3e46]:
+          - generic [ref=f3e47]:
+            - generic [ref=f3e48]: P
+            - heading "Parent / Guardian" [level=3] [ref=f3e49]
+            - paragraph [ref=f3e50]: Focused records, timely updates, and the information needed to take the next step.
+          - button "Open portal" [ref=f3e51] [cursor=pointer]
+        - article [ref=f3e52]:
+          - generic [ref=f3e53]:
+            - generic [ref=f3e54]: B
+            - heading "Bursar" [level=3] [ref=f3e55]
+            - paragraph [ref=f3e56]: Focused records, timely updates, and the information needed to take the next step.
+          - button "Open portal" [ref=f3e57] [cursor=pointer]
