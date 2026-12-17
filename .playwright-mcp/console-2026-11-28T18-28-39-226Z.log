@@ -1,0 +1,11 @@
+[     779ms] TypeError: Cannot read properties of undefined (reading '2')
+    at http://127.0.0.1:8765/app.js:47:462
+    at Array.map (<anonymous>)
+    at http://127.0.0.1:8765/app.js:47:299
+    at Array.map (<anonymous>)
+    at smallTable (http://127.0.0.1:8765/app.js:47:269)
+    at dashboard (http://127.0.0.1:8765/app.js:46:2829)
+    at render (http://127.0.0.1:8765/app.js:52:120)
+    at http://127.0.0.1:8765/app.js:59:3
+    at http://127.0.0.1:8765/app.js:60:3
+[    4691ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:8765/favicon.ico:1

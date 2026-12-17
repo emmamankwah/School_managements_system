@@ -1,0 +1,230 @@
+- generic [ref=f1e3]:
+  - complementary [ref=f1e4]:
+    - generic [ref=f1e5]:
+      - generic [ref=f1e6]: E
+      - generic [ref=f1e7]:
+        - text: EduPulse
+        - generic [ref=f1e8]: School management
+    - generic [ref=f1e9]:
+      - generic [ref=f1e10]: A
+      - generic [ref=f1e11]:
+        - generic [ref=f1e12]: Adom Academy
+        - text: Accra · Ghana
+    - navigation [ref=f1e13]:
+      - generic [ref=f1e14]: SCHOOL
+      - button "⌂ Overview" [ref=f1e15] [cursor=pointer]:
+        - generic [ref=f1e16]: ⌂
+        - text: Overview
+      - button "♙ Students" [ref=f1e17] [cursor=pointer]:
+        - generic [ref=f1e18]: ♙
+        - text: Students
+      - button "♧ Teachers" [ref=f1e19] [cursor=pointer]:
+        - generic [ref=f1e20]: ♧
+        - text: Teachers
+      - button "▦ Classes" [ref=f1e21] [cursor=pointer]:
+        - generic [ref=f1e22]: ▦
+        - text: Classes
+      - button "▤ Subjects" [ref=f1e23] [cursor=pointer]:
+        - generic [ref=f1e24]: ▤
+        - text: Subjects
+      - button "◷ Attendance" [ref=f1e25] [cursor=pointer]:
+        - generic [ref=f1e26]: ◷
+        - text: Attendance
+      - button "▥ Results" [ref=f1e27] [cursor=pointer]:
+        - generic [ref=f1e28]: ▥
+        - text: Results
+      - generic [ref=f1e29]: OPERATIONS
+      - button "▦ Timetable" [ref=f1e30] [cursor=pointer]:
+        - generic [ref=f1e31]: ▦
+        - text: Timetable
+      - button "₵ Fees" [ref=f1e32] [cursor=pointer]:
+        - generic [ref=f1e33]: ₵
+        - text: Fees
+      - button "⇄ Payments" [ref=f1e34] [cursor=pointer]:
+        - generic [ref=f1e35]: ⇄
+        - text: Payments
+      - button "▣ Calendar" [ref=f1e36] [cursor=pointer]:
+        - generic [ref=f1e37]: ▣
+        - text: Calendar
+      - button "◉ Announcements" [ref=f1e38] [cursor=pointer]:
+        - generic [ref=f1e39]: ◉
+        - text: Announcements
+      - button "♡ Welfare" [ref=f1e40] [cursor=pointer]:
+        - generic [ref=f1e41]: ♡
+        - text: Welfare
+      - button "▤ Library" [ref=f1e42] [cursor=pointer]:
+        - generic [ref=f1e43]: ▤
+        - text: Library
+      - button "▣ Inventory" [ref=f1e44] [cursor=pointer]:
+        - generic [ref=f1e45]: ▣
+        - text: Inventory
+      - generic [ref=f1e46]: MANAGEMENT
+      - button "▥ Reports" [ref=f1e47] [cursor=pointer]:
+        - generic [ref=f1e48]: ▥
+        - text: Reports
+      - button "♧ Users" [ref=f1e49] [cursor=pointer]:
+        - generic [ref=f1e50]: ♧
+        - text: Users
+      - button "⚙ Settings" [ref=f1e51] [cursor=pointer]:
+        - generic [ref=f1e52]: ⚙
+        - text: Settings
+    - generic [ref=f1e53]:
+      - generic [ref=f1e54]: DA
+      - generic [ref=f1e55]:
+        - generic [ref=f1e56]: Dr. Ama Ofori
+        - generic [ref=f1e57]: Headmaster
+      - button "↪" [ref=f1e58] [cursor=pointer]
+  - generic [ref=f1e59]:
+    - banner [ref=f1e60]:
+      - generic [ref=f1e61]: Adom Academy / Overview
+      - generic [ref=f1e63]:
+        - combobox "Demo role selector" [ref=f1e64]:
+          - option "Headmaster" [selected]
+          - option "Teacher"
+          - option "Student"
+          - option "Parent / Guardian"
+          - option "Bursar"
+        - button "♧" [ref=f1e65] [cursor=pointer]
+        - generic [ref=f1e67]: DA
+    - main [ref=f1e68]:
+      - generic [ref=f1e69]:
+        - generic [ref=f1e70]:
+          - generic [ref=f1e71]: Adom Academy · 2026/27 Term 1
+          - heading "Good morning, Dr. Ama Ofori" [level=1] [ref=f1e72]
+          - paragraph [ref=f1e73]: Here is what is happening at Adom Academy today.
+        - button "＋ Add student" [ref=f1e75] [cursor=pointer]
+      - generic [ref=f1e76]:
+        - generic [ref=f1e77]:
+          - generic [ref=f1e78]:
+            - generic [ref=f1e79]: Total students
+            - generic [ref=f1e80]: ♙
+          - generic [ref=f1e81]: 1,284
+          - generic [ref=f1e82]: ↑ 4.8% from last term
+        - generic [ref=f1e83]:
+          - generic [ref=f1e84]:
+            - generic [ref=f1e85]: Teaching staff
+            - generic [ref=f1e86]: ♧
+          - generic [ref=f1e87]: "68"
+          - generic [ref=f1e88]: 3 new this academic year
+        - generic [ref=f1e89]:
+          - generic [ref=f1e90]:
+            - generic [ref=f1e91]: Fees collected
+            - generic [ref=f1e92]: ₵
+          - generic [ref=f1e93]: GHS 482,650
+          - generic [ref=f1e94]: 72% of expected fees
+        - generic [ref=f1e95]:
+          - generic [ref=f1e96]:
+            - generic [ref=f1e97]: Today’s attendance
+            - generic [ref=f1e98]: ◷
+          - generic [ref=f1e99]: 94.2%
+          - generic [ref=f1e100]: 1,208 present · 76 absent
+      - generic [ref=f1e101]:
+        - generic [ref=f1e102]:
+          - generic [ref=f1e103]:
+            - generic [ref=f1e104]:
+              - heading "School performance" [level=2] [ref=f1e105]
+              - paragraph [ref=f1e106]: Term 1 · 2026/27 academic year
+            - generic [ref=f1e107]:
+              - generic [ref=f1e108]: Current year
+              - generic [ref=f1e110]: Previous year
+          - img "Monthly school performance trend" [ref=f1e113]
+          - generic [ref=f1e128]:
+            - generic [ref=f1e129]: Dec
+            - generic [ref=f1e130]: Jan
+            - generic [ref=f1e131]: Feb
+            - generic [ref=f1e132]: Mar
+            - generic [ref=f1e133]: Apr
+            - generic [ref=f1e134]: May
+            - generic [ref=f1e135]: Jun
+            - generic [ref=f1e136]: Jul
+            - generic [ref=f1e137]: Aug
+            - generic [ref=f1e138]: Sep
+            - generic [ref=f1e139]: Oct
+            - generic [ref=f1e140]: Nov
+        - generic [ref=f1e141]:
+          - generic [ref=f1e142]:
+            - generic [ref=f1e143]:
+              - heading "School updates" [level=2] [ref=f1e144]
+              - paragraph [ref=f1e145]: Latest activity and upcoming dates
+            - button "View all" [ref=f1e146] [cursor=pointer]
+          - generic [ref=f1e147]:
+            - generic [ref=f1e148]:
+              - generic [ref=f1e149]: ♙
+              - generic [ref=f1e150]:
+                - generic [ref=f1e151]: 5 new admissions this week
+                - paragraph [ref=f1e152]: Student enrolment for Term 1 is progressing well.
+                - time [ref=f1e153]: Today · 09:42
+            - generic [ref=f1e154]:
+              - generic [ref=f1e155]: ▥
+              - generic [ref=f1e156]:
+                - generic [ref=f1e157]: JHS 2 Mathematics results submitted
+                - paragraph [ref=f1e158]: Esi Addo submitted continuous assessment results.
+                - time [ref=f1e159]: Yesterday · 15:10
+            - generic [ref=f1e160]:
+              - generic [ref=f1e161]: ₵
+              - generic [ref=f1e162]:
+                - generic [ref=f1e163]: Mobile Money payment received
+                - paragraph [ref=f1e164]: GHS 500.00 · Ama Serwaa Mensah
+                - time [ref=f1e165]: Yesterday · 12:36
+            - generic [ref=f1e166]:
+              - generic [ref=f1e167]: ▣
+              - generic [ref=f1e168]:
+                - generic [ref=f1e169]: End of Term Examinations
+                - paragraph [ref=f1e170]: Examinations begin 7 December 2026.
+                - time [ref=f1e171]: In 9 days
+      - generic [ref=f1e172]:
+        - generic [ref=f1e173]:
+          - generic [ref=f1e174]:
+            - heading "Recent admissions" [level=2] [ref=f1e175]
+            - paragraph [ref=f1e176]: Updated just now · Sample school data
+          - button "View records" [ref=f1e177] [cursor=pointer]
+        - table [ref=f1e179]:
+          - rowgroup [ref=f1e180]:
+            - row [ref=f1e181]:
+              - columnheader "Admission no." [ref=f1e182]
+              - columnheader "Student name" [ref=f1e183]
+              - columnheader "Class" [ref=f1e184]
+              - columnheader "Guardian" [ref=f1e185]
+              - columnheader "Phone" [ref=f1e186]
+              - columnheader "Attendance" [ref=f1e187]
+          - rowgroup [ref=f1e188]:
+            - row [ref=f1e189]:
+              - cell "EP-2024-001" [ref=f1e190]
+              - cell "AS Ama Serwaa Mensah" [ref=f1e191]:
+                - generic [ref=f1e192]:
+                  - generic [ref=f1e193]: AS
+                  - generic [ref=f1e194]: Ama Serwaa Mensah
+              - cell "JHS 2" [ref=f1e195]
+              - cell "Kwame Mensah" [ref=f1e197]
+              - cell "024 555 0182" [ref=f1e198]
+              - cell "96%" [ref=f1e199]
+            - row [ref=f1e200]:
+              - cell "EP-2024-002" [ref=f1e201]
+              - cell "KA Kofi Asante" [ref=f1e202]:
+                - generic [ref=f1e203]:
+                  - generic [ref=f1e204]: KA
+                  - generic [ref=f1e205]: Kofi Asante
+              - cell "JHS 2" [ref=f1e206]
+              - cell "Abena Asante" [ref=f1e208]
+              - cell "020 814 2093" [ref=f1e209]
+              - cell "89%" [ref=f1e210]
+            - row [ref=f1e211]:
+              - cell "EP-2024-003" [ref=f1e212]
+              - cell "AO Abena Owusu" [ref=f1e213]:
+                - generic [ref=f1e214]:
+                  - generic [ref=f1e215]: AO
+                  - generic [ref=f1e216]: Abena Owusu
+              - cell "Primary 6" [ref=f1e217]
+              - cell "Daniel Owusu" [ref=f1e219]
+              - cell "055 720 4108" [ref=f1e220]
+              - cell "98%" [ref=f1e221]
+            - row [ref=f1e222]:
+              - cell "EP-2024-004" [ref=f1e223]
+              - cell "YB Yaw Boateng" [ref=f1e224]:
+                - generic [ref=f1e225]:
+                  - generic [ref=f1e226]: YB
+                  - generic [ref=f1e227]: Yaw Boateng
+              - cell "SHS 1" [ref=f1e228]
+              - cell "Esi Boateng" [ref=f1e230]
+              - cell "027 110 3654" [ref=f1e231]
+              - cell "82%" [ref=f1e232]
