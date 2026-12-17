@@ -1,6 +1,6 @@
-# EduPulse Ghana — School Management Platform
+# ROT Ghana — School Management Platform
 
-EduPulse Ghana is a responsive, frontend-only **React 19 + TypeScript + Vite 6** web application for Ghanaian school administration. It provides a public marketing landing page, a universal portal sign-in flow, and five role-scoped portals (**Headmaster**, **Teacher**, **Student**, **Parent / Guardian**, and **Bursar**) covering enrolment, attendance, academic results, GHS fee billing, Mobile Money payments, calendar events, announcements, **Reports & Analytics**, and **School Settings**.
+ROT Ghana is a responsive, frontend-only **React 19 + TypeScript + Vite 6** web application for Ghanaian school administration. It provides a public marketing landing page, a universal portal sign-in flow, and five role-scoped portals (**Headmaster**, **Teacher**, **Student**, **Parent / Guardian**, and **Bursar**) covering enrolment, attendance, academic results, GHS fee billing, Mobile Money payments, calendar events, announcements, **Reports & Analytics**, and **School Settings**.
 
 > **Implementation status (Frontend-Only):** This repository contains the frontend UI and a client-side persistence repository (`src/storageRepo.ts`) wired through **TanStack Query** and browser `localStorage`. Authentication, role switching, and persistence are demo controls—do not store real student, staff, or financial data until `src/storageRepo.ts` is connected to an authoritative backend and the [production integration checklist](#production-integration-checklist) is complete.
 
