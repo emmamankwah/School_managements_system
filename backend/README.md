@@ -1,6 +1,6 @@
-# ROT Ghana / EduPulse — Backend API (NestJS + Prisma + PostgreSQL)
+# ROT Ghana / EduPulse — Backend API (Next.js App Router + Prisma + PostgreSQL)
 
-Multi-tenant REST API for the ROT Ghana / EduPulse School Management Platform, featuring strict 5-role RBAC (`HEADMASTER`, `TEACHER`, `STUDENT`, `PARENT`, `BURSAR`), integer pesewa fee ledgers, server-side grading & bulk re-grading, Paystack webhook verification, and Swagger OpenAPI documentation.
+Multi-tenant REST API built with **Next.js 15 App Router Route Handlers**, **Prisma ORM**, **PostgreSQL**, **Zod**, and **Jose JWT**, featuring strict 5-role RBAC (`HEADMASTER`, `TEACHER`, `STUDENT`, `PARENT`, `BURSAR`), integer pesewa fee ledgers, server-side grading & bulk re-grading, Paystack webhook HMAC verification, and CORS/security middleware.
 
 ## Quick Start
 
@@ -19,12 +19,12 @@ npm run prisma:generate
 npm run prisma:migrate -- --name init
 npm run prisma:seed
 
-# 4. Run development server
-npm run start:dev
+# 4. Run development server (port 4000)
+npm run dev
 ```
 
+- **API Index:** `http://localhost:4000`
 - **API Base URL:** `http://localhost:4000/api/v1`
-- **Swagger Docs:** `http://localhost:4000/api/docs`
 - **Health Check:** `GET http://localhost:4000/api/v1/health`
 
 ## Seeded Demo Accounts (`adom.edupulse.gh`)
@@ -39,14 +39,29 @@ All seeded accounts share the development password **`EduPulse@2026`**:
 | `STUDENT` | `student@adom.edupulse.gh` | Read-only own profile (`EP-2024-001`), results, attendance, calendar & announcements |
 | `PARENT` | `parent@adom.edupulse.gh` | Read-only linked children (`GuardianStudent`), results, attendance, fees & payments |
 
+## Key API Endpoints
+
+- `GET /api/v1/health` — service + database health check
+- `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`
+- `GET|POST /api/v1/students`, `GET|PATCH|DELETE /api/v1/students/:id`
+- `GET|POST /api/v1/teachers`, `GET|PATCH|DELETE /api/v1/teachers/:id`
+- `GET|POST /api/v1/attendance`, `PATCH|DELETE /api/v1/attendance/:id`
+- `GET|POST /api/v1/results`, `PATCH|DELETE /api/v1/results/:id`
+- `GET|POST /api/v1/fees`, `PATCH|DELETE /api/v1/fees/:id`
+- `GET|POST /api/v1/payments`, `PATCH /api/v1/payments/:id`, `POST /api/v1/payments/webhooks/paystack`
+- `GET|POST /api/v1/announcements`, `PATCH|DELETE /api/v1/announcements/:id`
+- `GET|POST /api/v1/calendar`, `PATCH|DELETE /api/v1/calendar/:id`
+- `GET|PATCH /api/v1/settings`, `GET /api/v1/settings/audit`
+- `GET /api/v1/reports/overview`, `GET|POST /api/v1/reports/snapshots`, `DELETE /api/v1/reports/snapshots/:id`
+
 ## Scripts
 
 | Script | Description |
 | --- | --- |
-| `npm run start:dev` | Start NestJS in watch mode |
+| `npm run dev` | Start Next.js API server on port `4000` |
 | `npm run typecheck` | Strict TypeScript type checking |
-| `npm run build` | Compile production bundle to `dist/` |
-| `npm test` | Run Jest unit test suite |
+| `npm run build` | Production Next.js build |
+| `npm test` | Run Vitest unit test suite |
 | `npm run prisma:validate` | Validate `prisma/schema.prisma` |
 | `npm run prisma:generate` | Regenerate Prisma Client |
 | `npm run prisma:migrate` | Run Prisma dev migrations |
