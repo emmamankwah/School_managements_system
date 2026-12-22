@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Navigate,
   Outlet,
@@ -12,10 +13,19 @@ import {
   useRouterState,
   type RouterHistory,
 } from '@tanstack/react-router';
+import {
+  ApiRequestError,
+  backendRoleToUiRole,
+  fetchCurrentUser,
+  getStoredSession,
+  loginWithBackend,
+  logoutFromBackend,
+  type AuthUserSummary,
+} from './apiClient';
 import { DEFAULT_SETTINGS, NAV_BY_ROLE, PAGE_TO_SLUG, SLUG_TO_PAGE } from './data';
-import { useSchoolDbQuery, type StorageErrorHandler } from './queries';
+import { DB_QUERY_KEY, useSchoolDbQuery, type StorageErrorHandler } from './queries';
 import LandingPage from './components/LandingPage';
-import LoginPage from './components/LoginPage';
+import LoginPage, { type LoginCredentials } from './components/LoginPage';
 import PortalShell from './components/PortalShell';
 import DashboardView from './components/DashboardView';
 import RecordsView from './components/RecordsView';
@@ -36,6 +46,9 @@ interface AppContextValue {
   settings: SchoolSettings;
   role: Role;
   setRole: (role: Role) => void;
+  authUser: AuthUserSummary | null;
+  signIn: (credentials: LoginCredentials) => Promise<string | null>;
+  signOut: () => Promise<void>;
   hasUnsavedSettings: boolean;
   setHasUnsavedSettings: (dirty: boolean) => void;
   bypassNextUnsavedBlock: () => void;
@@ -54,8 +67,13 @@ function useAppContext(): AppContextValue {
 }
 
 function RootLayout() {
+  const queryClient = useQueryClient();
   const { data: db } = useSchoolDbQuery();
-  const [role, setRole] = useState<Role>('Headmaster');
+  const initialSession = getStoredSession();
+  const [authUser, setAuthUser] = useState<AuthUserSummary | null>(initialSession?.user ?? null);
+  const [role, setRole] = useState<Role>(
+    initialSession ? backendRoleToUiRole(initialSession.user.role) : 'Headmaster',
+  );
   const [hasUnsavedSettings, setHasUnsavedSettings] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
@@ -84,6 +102,10 @@ function RootLayout() {
 
   const onStorageError = useCallback<StorageErrorHandler>(
     (res) => {
+      if (res.reason === 'ApiError') {
+        showToast(res.message || 'Backend API request failed. Changes were reverted.', 'error');
+        return;
+      }
       showToast(
         res.reason === 'QuotaExceededError'
           ? 'Browser storage quota reached — changes could not be saved locally. Export a backup or trim snapshots.'
@@ -93,6 +115,60 @@ function RootLayout() {
     },
     [showToast],
   );
+
+  // Verify existing JWT session against backend on mount and refresh live data
+  useEffect(() => {
+    if (!getStoredSession()) return;
+    let active = true;
+    void fetchCurrentUser().then((user) => {
+      if (!active) return;
+      if (user) {
+        setAuthUser(user);
+        setRole(backendRoleToUiRole(user.role));
+        void queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
+      } else {
+        setAuthUser(null);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [queryClient]);
+
+  const signIn = useCallback(
+    async (credentials: LoginCredentials): Promise<string | null> => {
+      try {
+        const session = await loginWithBackend({
+          institutionCode: credentials.institutionCode,
+          email: credentials.email,
+          password: credentials.password,
+        });
+        const uiRole = backendRoleToUiRole(session.user.role);
+        setAuthUser(session.user);
+        setRole(uiRole);
+        await queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
+        showToast(`Signed in as ${session.user.fullName} (Live API)`, 'success');
+        return null;
+      } catch (err) {
+        if (err instanceof ApiRequestError && err.isNetworkError) {
+          // Graceful offline demo fallback when backend server is not running
+          setAuthUser(null);
+          setRole(credentials.role);
+          showToast('Backend API unreachable — entered offline demo mode.', 'warning');
+          return null;
+        }
+        return err instanceof Error ? err.message : 'Unable to sign in.';
+      }
+    },
+    [queryClient, showToast],
+  );
+
+  const signOut = useCallback(async () => {
+    await logoutFromBackend();
+    setAuthUser(null);
+    await queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
+    showToast('Signed out.', 'default');
+  }, [queryClient, showToast]);
 
   const bypassNextUnsavedBlock = useCallback(() => {
     bypassBlockRef.current = true;
@@ -146,6 +222,9 @@ function RootLayout() {
         settings,
         role,
         setRole,
+        authUser,
+        signIn,
+        signOut,
         hasUnsavedSettings,
         setHasUnsavedSettings,
         bypassNextUnsavedBlock,
@@ -198,7 +277,7 @@ function LandingRoute() {
 }
 
 function LoginRoute() {
-  const { db, settings, role, setRole, bypassNextUnsavedBlock } = useAppContext();
+  const { db, settings, role, setRole, signIn, bypassNextUnsavedBlock } = useAppContext();
   const navigate = useNavigate();
 
   const enterPortal = useCallback(
@@ -211,11 +290,25 @@ function LoginRoute() {
     [role, setRole, bypassNextUnsavedBlock, navigate],
   );
 
+  const handleSignIn = useCallback(
+    async (credentials: LoginCredentials) => {
+      const error = await signIn(credentials);
+      if (!error) {
+        bypassNextUnsavedBlock();
+        void navigate({ to: '/portal' });
+        window.scrollTo(0, 0);
+      }
+      return error;
+    },
+    [signIn, bypassNextUnsavedBlock, navigate],
+  );
+
   return (
     <LoginPage
       role={role}
       setRole={setRole}
       enter={enterPortal}
+      onSignIn={handleSignIn}
       back={() => {
         void navigate({ to: '/' });
         window.scrollTo(0, 0);
@@ -242,6 +335,8 @@ function PortalLayoutRoute() {
     settings,
     role,
     setRole,
+    authUser,
+    signOut,
     hasUnsavedSettings,
     bypassNextUnsavedBlock,
   } = useAppContext();
@@ -278,6 +373,13 @@ function PortalLayoutRoute() {
     window.scrollTo(0, 0);
   }, [navigate]);
 
+  const handleSignOut = useCallback(() => {
+    void signOut().then(() => {
+      bypassNextUnsavedBlock();
+      void navigate({ to: '/login' });
+    });
+  }, [signOut, bypassNextUnsavedBlock, navigate]);
+
   return (
     <PortalShell
       role={role}
@@ -288,6 +390,8 @@ function PortalLayoutRoute() {
       settings={settings}
       hasUnsavedSettings={hasUnsavedSettings}
       onDiscardSettings={bypassNextUnsavedBlock}
+      authUser={authUser}
+      onSignOut={handleSignOut}
     >
       <Outlet />
     </PortalShell>

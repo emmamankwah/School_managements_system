@@ -1,0 +1,251 @@
+import type { Role } from './types';
+
+export const API_BASE_URL = (
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_API_BASE_URL ||
+  'http://localhost:4000/api/v1'
+).replace(/\/+$/, '');
+
+export const AUTH_SESSION_KEY = 'edupulse-auth-session-v1';
+
+export type BackendRole = 'HEADMASTER' | 'TEACHER' | 'STUDENT' | 'PARENT' | 'BURSAR';
+
+export interface AuthUserSummary {
+  id: string;
+  email: string;
+  fullName: string;
+  role: BackendRole;
+  schoolId: string;
+  institutionCode: string;
+  schoolName: string;
+  brandColor?: string;
+}
+
+export interface AuthSession {
+  accessToken: string;
+  refreshToken: string;
+  user: AuthUserSummary;
+}
+
+export class ApiRequestError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly isNetworkError = false,
+  ) {
+    super(message);
+    this.name = 'ApiRequestError';
+  }
+}
+
+export function backendRoleToUiRole(role: BackendRole | string): Role {
+  switch (String(role).toUpperCase()) {
+    case 'HEADMASTER':
+      return 'Headmaster';
+    case 'TEACHER':
+      return 'Teacher';
+    case 'STUDENT':
+      return 'Student';
+    case 'PARENT':
+      return 'Parent / Guardian';
+    case 'BURSAR':
+      return 'Bursar';
+    default:
+      return 'Headmaster';
+  }
+}
+
+export function uiRoleToBackendRole(role: Role): BackendRole {
+  switch (role) {
+    case 'Headmaster':
+      return 'HEADMASTER';
+    case 'Teacher':
+      return 'TEACHER';
+    case 'Student':
+      return 'STUDENT';
+    case 'Parent / Guardian':
+      return 'PARENT';
+    case 'Bursar':
+      return 'BURSAR';
+  }
+}
+
+export function getStoredSession(): AuthSession | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(AUTH_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AuthSession>;
+    if (!parsed?.accessToken || !parsed?.refreshToken || !parsed?.user?.id) {
+      return null;
+    }
+    return parsed as AuthSession;
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredSession(session: AuthSession | null): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (!session) {
+      window.localStorage.removeItem(AUTH_SESSION_KEY);
+      return;
+    }
+    window.localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // Ignore storage quota / privacy restrictions
+  }
+}
+
+let refreshPromise: Promise<AuthSession | null> | null = null;
+
+async function refreshAccessToken(session: AuthSession): Promise<AuthSession | null> {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken: session.refreshToken }),
+      });
+      if (!response.ok) {
+        setStoredSession(null);
+        return null;
+      }
+      const tokens = (await response.json()) as { accessToken: string; refreshToken: string };
+      const updated: AuthSession = {
+        ...session,
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+      };
+      setStoredSession(updated);
+      return updated;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit & { skipAuth?: boolean } = {},
+): Promise<T> {
+  const { skipAuth = false, headers: customHeaders, ...rest } = options;
+  const session = skipAuth ? null : getStoredSession();
+
+  const buildHeaders = (token?: string): HeadersInit => ({
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(customHeaders as Record<string, string> | undefined),
+  });
+
+  const url = `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...rest,
+      headers: buildHeaders(session?.accessToken),
+    });
+  } catch (err) {
+    throw new ApiRequestError(
+      0,
+      err instanceof Error ? err.message : 'Unable to reach backend API server.',
+      true,
+    );
+  }
+
+  // Attempt one automatic token refresh on 401 when we have a refresh token
+  if (response.status === 401 && session && !skipAuth) {
+    const refreshed = await refreshAccessToken(session);
+    if (refreshed) {
+      response = await fetch(url, {
+        ...rest,
+        headers: buildHeaders(refreshed.accessToken),
+      });
+    }
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+  const payload = contentType.includes('application/json')
+    ? await response.json().catch(() => null)
+    : await response.text().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      (payload && typeof payload === 'object' && 'error' in payload && String(payload.error)) ||
+      `Request failed with status ${response.status}`;
+    throw new ApiRequestError(response.status, message, false);
+  }
+
+  return payload as T;
+}
+
+export async function loginWithBackend(input: {
+  institutionCode: string;
+  email: string;
+  password: string;
+}): Promise<AuthSession> {
+  const data = await apiFetch<AuthSession>('/auth/login', {
+    method: 'POST',
+    skipAuth: true,
+    body: JSON.stringify(input),
+  });
+  setStoredSession(data);
+  return data;
+}
+
+export async function logoutFromBackend(): Promise<void> {
+  const session = getStoredSession();
+  if (session) {
+    try {
+      await apiFetch('/auth/logout', { method: 'POST' });
+    } catch {
+      // Clear local session even if server is unreachable
+    }
+  }
+  setStoredSession(null);
+}
+
+export async function fetchCurrentUser(): Promise<AuthUserSummary | null> {
+  const session = getStoredSession();
+  if (!session) return null;
+  try {
+    const me = await apiFetch<{
+      id: string;
+      email: string;
+      fullName: string;
+      role: BackendRole;
+      school: {
+        id: string;
+        institutionCode: string;
+        schoolName: string;
+        brandColor?: string;
+      };
+    }>('/auth/me');
+
+    const updatedUser: AuthUserSummary = {
+      id: me.id,
+      email: me.email,
+      fullName: me.fullName,
+      role: me.role,
+      schoolId: me.school.id,
+      institutionCode: me.school.institutionCode,
+      schoolName: me.school.schoolName,
+      brandColor: me.school.brandColor,
+    };
+    setStoredSession({ ...session, user: updatedUser });
+    return updatedUser;
+  } catch (err) {
+    if (err instanceof ApiRequestError && err.status === 401) {
+      setStoredSession(null);
+      return null;
+    }
+    return session.user;
+  }
+}

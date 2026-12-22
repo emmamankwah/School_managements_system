@@ -1,0 +1,247 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  AUTH_SESSION_KEY,
+  backendRoleToUiRole,
+  getStoredSession,
+  loginWithBackend,
+  logoutFromBackend,
+  setStoredSession,
+  type AuthSession,
+} from '../../src/apiClient';
+import { loadDbFromBackend, saveRecordToBackend, saveSettingsToBackend } from '../../src/backendRepo';
+import { DEFAULT_SETTINGS } from '../../src/data';
+
+function createMemoryStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.has(key) ? (store.get(key) ?? null) : null;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, String(value));
+    },
+  };
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+describe('frontend <-> Next.js backend API client & adapter', () => {
+  let memoryStorage: Storage;
+
+  beforeEach(() => {
+    memoryStorage = createMemoryStorage();
+    Object.defineProperty(window, 'localStorage', {
+      value: memoryStorage,
+      configurable: true,
+      writable: true,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    memoryStorage.clear();
+  });
+
+  it('maps backend Role enum values to UI Role strings', () => {
+    expect(backendRoleToUiRole('HEADMASTER')).toBe('Headmaster');
+    expect(backendRoleToUiRole('PARENT')).toBe('Parent / Guardian');
+    expect(backendRoleToUiRole('BURSAR')).toBe('Bursar');
+  });
+
+  it('authenticates via POST /auth/login, stores session, and clears on logout', async () => {
+    const mockSession: AuthSession = {
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      user: {
+        id: 'u-1',
+        email: 'headmaster@adom.edupulse.gh',
+        fullName: 'Dr. Ama Ofori',
+        role: 'HEADMASTER',
+        schoolId: 's-1',
+        institutionCode: 'adom.edupulse.gh',
+        schoolName: 'Adom Academy',
+      },
+    };
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/login')) return jsonResponse(mockSession);
+      if (url.endsWith('/auth/logout')) return jsonResponse({ ok: true });
+      return jsonResponse({}, 404);
+    });
+
+    const session = await loginWithBackend({
+      institutionCode: 'adom.edupulse.gh',
+      email: 'headmaster@adom.edupulse.gh',
+      password: 'EduPulse@2026',
+    });
+
+    expect(session.user.fullName).toBe('Dr. Ama Ofori');
+    expect(getStoredSession()?.accessToken).toBe('access-1');
+    expect(window.localStorage.getItem(AUTH_SESSION_KEY)).toContain('access-1');
+
+    await logoutFromBackend();
+    expect(getStoredSession()).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('hydrates EduPulseDb from backend endpoints with pesewa -> GHS conversion and saves mutations back', async () => {
+    setStoredSession({
+      accessToken: 'access-live',
+      refreshToken: 'refresh-live',
+      user: {
+        id: 'u-1',
+        email: 'headmaster@adom.edupulse.gh',
+        fullName: 'Dr. Ama Ofori',
+        role: 'HEADMASTER',
+        schoolId: 's-1',
+        institutionCode: 'adom.edupulse.gh',
+        schoolName: 'Adom Academy',
+      },
+    });
+
+    const requests: Array<{ url: string; method: string; body?: string }> = [];
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method || 'GET';
+      requests.push({ url, method, body: typeof init?.body === 'string' ? init.body : undefined });
+
+      if (url.includes('/settings/audit')) {
+        return jsonResponse({ data: [] });
+      }
+      if (url.includes('/settings')) {
+        if (method === 'PATCH') return jsonResponse({ ok: true });
+        return jsonResponse({
+          profile: {
+            ...DEFAULT_SETTINGS.profile,
+            schoolName: 'Adom Academy Live',
+          },
+          settings: {
+            academicYear: '2026/27',
+            currentTerm: 'Term 1',
+            terms: ['Term 1', 'Term 2', 'Term 3'],
+            termStartDate: '2026-09-07T00:00:00.000Z',
+            termEndDate: '2026-12-18T00:00:00.000Z',
+            caWeight: 40,
+            examWeight: 60,
+            gradeAThreshold: 80,
+            gradeBThreshold: 70,
+            gradeCThreshold: 60,
+            gradeDThreshold: 50,
+            currencyCode: 'GHS',
+            defaultTermFeePesewas: 125000,
+            paymentGraceDays: 14,
+            allowPartPayment: true,
+            acceptedChannels: ['MOBILE_MONEY', 'CARD'],
+            momoProvider: 'MTN MoMo',
+            momoMerchantId: 'MOMO-ADOM-4410',
+            invoicePrefix: 'INV',
+            receiptPrefix: 'TXN',
+            lateFeePenaltyPercent: 5,
+            compactMode: false,
+            rowsPerPageDefault: 25,
+            enableCsvExport: true,
+            portalNotice: '',
+            smsFeeReminders: true,
+            smsAttendanceAlerts: true,
+            emailWeeklyDigest: false,
+            portalMaintenanceLock: false,
+          },
+        });
+      }
+      if (url.includes('/students')) {
+        if (method === 'POST') return jsonResponse({ id: 'db-stu-2' }, 201);
+        return jsonResponse({
+          data: [
+            {
+              id: 'db-stu-1',
+              studentCode: 'EP-2024-001',
+              fullName: 'Ama Serwaa Mensah',
+              className: 'JHS 2',
+              guardianName: 'Kwame Mensah',
+              guardianPhone: '024 555 0182',
+              status: 'ACTIVE',
+            },
+          ],
+          meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
+        });
+      }
+      if (url.includes('/fees')) {
+        return jsonResponse({
+          data: [
+            {
+              id: 'db-fee-1',
+              invoiceCode: 'INV-091',
+              studentId: 'db-stu-1',
+              className: 'JHS 2',
+              term: 'Term 1',
+              amountPesewas: 125000,
+              paidPesewas: 100000,
+              balancePesewas: 25000,
+              status: 'PART_PAID',
+              student: { id: 'db-stu-1', studentCode: 'EP-2024-001', fullName: 'Ama Serwaa Mensah' },
+            },
+          ],
+          meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
+        });
+      }
+      if (url.includes('/reports/snapshots')) {
+        return jsonResponse({ data: [] });
+      }
+      return jsonResponse({ data: [], meta: { page: 1, pageSize: 100, total: 0, totalPages: 1 } });
+    });
+
+    const db = await loadDbFromBackend();
+    expect(db.settings.profile.schoolName).toBe('Adom Academy Live');
+    expect(db.students[0].id).toBe('EP-2024-001');
+    expect(db.fees[0]).toMatchObject({
+      id: 'INV-091',
+      amount: 'GHS 1,250',
+      paid: 'GHS 1,000',
+      balance: 'GHS 250',
+      status: 'Part-paid',
+    });
+
+    await saveRecordToBackend('students', {
+      id: 'EP-2026-099',
+      name: 'Kweku Ananse',
+      class: 'JHS 1',
+      guardian: 'Yaw Ananse',
+      phone: '024 999 0000',
+      attendance: '100%',
+      status: 'Active',
+    });
+
+    const postReq = requests.find((r) => r.method === 'POST' && r.url.endsWith('/students'));
+    expect(postReq).toBeDefined();
+    expect(JSON.parse(postReq!.body!)).toMatchObject({
+      studentCode: 'EP-2026-099',
+      fullName: 'Kweku Ananse',
+      className: 'JHS 1',
+      status: 'ACTIVE',
+    });
+
+    await saveSettingsToBackend(DEFAULT_SETTINGS, 'finance');
+    const patchSettings = requests.find((r) => r.method === 'PATCH' && r.url.endsWith('/settings'));
+    expect(patchSettings).toBeDefined();
+    expect(JSON.parse(patchSettings!.body!).defaultTermFeePesewas).toBe(125000);
+  });
+});

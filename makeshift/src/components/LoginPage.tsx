@@ -1,22 +1,61 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { DEFAULT_SETTINGS, ROLES } from '../data';
 import { computeRate, parseCurrency } from '../utils';
 import type { EduPulseDb, Role, SchoolSettings } from '../types';
+
+const DEMO_EMAIL_BY_ROLE: Record<Role, string> = {
+  Headmaster: 'headmaster@adom.edupulse.gh',
+  Teacher: 'teacher@adom.edupulse.gh',
+  Student: 'student@adom.edupulse.gh',
+  'Parent / Guardian': 'parent@adom.edupulse.gh',
+  Bursar: 'bursar@adom.edupulse.gh',
+};
+
+export interface LoginCredentials {
+  institutionCode: string;
+  email: string;
+  password: string;
+  role: Role;
+}
 
 export interface LoginPageProps {
   role: Role;
   setRole: (role: Role) => void;
   enter: (role?: Role) => void;
+  onSignIn?: (credentials: LoginCredentials) => Promise<string | null>;
   back: () => void;
   db: EduPulseDb;
   settings?: SchoolSettings;
 }
 
-export default function LoginPage({ role, setRole, enter, back, db, settings }: LoginPageProps) {
+export default function LoginPage({
+  role,
+  setRole,
+  enter,
+  onSignIn,
+  back,
+  db,
+  settings,
+}: LoginPageProps) {
   const [show, setShow] = useState(false);
   const profile = settings?.profile || DEFAULT_SETTINGS.profile;
   const schoolName = profile.schoolName || DEFAULT_SETTINGS.profile.schoolName;
-  const institutionCode = profile.institutionCode || DEFAULT_SETTINGS.profile.institutionCode;
+  const defaultCode = profile.institutionCode || DEFAULT_SETTINGS.profile.institutionCode;
+
+  const [institutionCode, setInstitutionCode] = useState(defaultCode);
+  const [email, setEmail] = useState(DEMO_EMAIL_BY_ROLE[role]);
+  const [password, setPassword] = useState('EduPulse@2026');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setInstitutionCode(defaultCode);
+  }, [defaultCode]);
+
+  useEffect(() => {
+    setEmail(DEMO_EMAIL_BY_ROLE[role]);
+    setErrorMessage(null);
+  }, [role]);
 
   const stats = useMemo(() => {
     const students = Array.isArray(db?.students) ? db.students : [];
@@ -41,6 +80,29 @@ export default function LoginPage({ role, setRole, enter, back, db, settings }: 
     };
   }, [db]);
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    if (!onSignIn) {
+      enter(role);
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const error = await onSignIn({
+        institutionCode: institutionCode.trim(),
+        email: email.trim(),
+        password,
+        role,
+      });
+      if (error) {
+        setErrorMessage(error);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="auth-page">
       <nav className="lp-nav">
@@ -60,8 +122,8 @@ export default function LoginPage({ role, setRole, enter, back, db, settings }: 
             <span className="lp-eyebrow">Secure school workspace</span>
             <h1>Welcome to your school portal</h1>
             <p>
-              Choose a demo persona to explore the experience for each member of your school
-              community.
+              Sign in with your school credentials to connect to the live Next.js + PostgreSQL
+              backend, or pick a demo persona to explore the workspace.
             </p>
           </div>
           <div className="auth-bento">
@@ -101,21 +163,33 @@ export default function LoginPage({ role, setRole, enter, back, db, settings }: 
               </button>
             ))}
           </div>
-          <form
-            className="auth-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              enter(role);
-            }}
-          >
+          <form className="auth-form" onSubmit={(e) => void handleSubmit(e)}>
             <label className="auth-field">
               <span className="auth-field-head">Institution code</span>
-              <input key={institutionCode} required defaultValue={institutionCode} />
+              <input
+                required
+                value={institutionCode}
+                onChange={(e) => setInstitutionCode(e.target.value)}
+              />
+            </label>
+            <label className="auth-field">
+              <span className="auth-field-head">Email address</span>
+              <input
+                required
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </label>
             <label className="auth-field">
               <span className="auth-field-head">Password</span>
               <span className="auth-pwd-wrap">
-                <input required type={show ? 'text' : 'password'} defaultValue="demo-password" />
+                <input
+                  required
+                  type={show ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
                 <button
                   className="auth-pwd-toggle"
                   type="button"
@@ -125,8 +199,13 @@ export default function LoginPage({ role, setRole, enter, back, db, settings }: 
                 </button>
               </span>
             </label>
-            <button type="submit" className="lp-btn primary">
-              Enter {role} portal
+            {errorMessage && (
+              <div role="alert" className="badge red" style={{ justifyContent: 'center', padding: '8px 10px' }}>
+                {errorMessage}
+              </div>
+            )}
+            <button type="submit" className="lp-btn primary" disabled={submitting}>
+              {submitting ? 'Signing in…' : `Enter ${role} portal`}
             </button>
           </form>
         </section>

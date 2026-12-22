@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import type { AuthUserSummary } from '../apiClient';
 import { DEFAULT_SETTINGS, NAV_BY_ROLE, ROLES } from '../data';
 import { getInitials, hasSafeWhiteTextContrast, useOverlayBehavior } from '../utils';
 import { ConfirmModal } from './UiPrimitives';
@@ -13,6 +14,8 @@ export interface PortalShellProps {
   settings?: SchoolSettings;
   hasUnsavedSettings: boolean;
   onDiscardSettings: () => void;
+  authUser?: AuthUserSummary | null;
+  onSignOut?: () => void;
   children: React.ReactNode;
 }
 
@@ -25,6 +28,8 @@ export default function PortalShell({
   settings,
   hasUnsavedSettings,
   onDiscardSettings,
+  authUser,
+  onSignOut,
   children,
 }: PortalShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -57,7 +62,8 @@ export default function PortalShell({
   const schoolInitial = getInitials(schoolName).slice(0, 1);
 
   const person =
-    role === 'Headmaster'
+    authUser?.fullName ||
+    (role === 'Headmaster'
       ? profile.headmasterName || DEFAULT_SETTINGS.profile.headmasterName
       : role === 'Bursar'
         ? profile.bursarName || DEFAULT_SETTINGS.profile.bursarName
@@ -65,7 +71,7 @@ export default function PortalShell({
           ? 'Esi Addo'
           : role === 'Student'
             ? 'Ama Serwaa Mensah'
-            : 'Kwame Mensah';
+            : 'Kwame Mensah');
 
   const navItems = NAV_BY_ROLE[role] || NAV_BY_ROLE.Headmaster;
   const brandColor =
@@ -196,21 +202,36 @@ export default function PortalShell({
             )}
           </div>
           <div className="top-actions top-right">
+            {authUser && (
+              <span className="badge green" title={`Connected as ${authUser.email}`}>
+                Live API
+              </span>
+            )}
             <button type="button" className="btn" onClick={handleHomeClick}>
               Home
             </button>
-            <select
-              className="role-select"
-              aria-label="Switch user role"
-              value={role}
-              onChange={(e) => handleRoleSelect(e.target.value as Role)}
-            >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
+            {authUser && onSignOut ? (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => runWithUnsavedGuard(() => onSignOut())}
+              >
+                Sign out
+              </button>
+            ) : (
+              <select
+                className="role-select"
+                aria-label="Switch user role"
+                value={role}
+                onChange={(e) => handleRoleSelect(e.target.value as Role)}
+              >
+                {ROLES.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            )}
             <div className="avatar sm" title={`${person} (${role})`} aria-hidden="true">
               {getInitials(person)}
             </div>
