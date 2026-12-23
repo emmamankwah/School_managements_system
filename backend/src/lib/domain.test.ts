@@ -5,6 +5,8 @@ import {
   computeResultMetrics,
   deriveFeeLedger,
   diffRecordChanges,
+  formatOrdinal,
+  gradeRemark,
   hasSafeWhiteTextContrast,
   validateGradeThresholds,
 } from './domain';
@@ -90,5 +92,18 @@ describe('domain business rules', () => {
       { field: 'schoolName', from: 'Adom Academy', to: 'Adom International' },
       { field: 'caWeight', from: '40', to: '30' },
     ]);
+  });
+
+  it('formats ordinal class ranks and Ghanaian report card remarks', () => {
+    expect(formatOrdinal(1)).toBe('1st');
+    expect(formatOrdinal(2)).toBe('2nd');
+    expect(formatOrdinal(3)).toBe('3rd');
+    expect(formatOrdinal(4)).toBe('4th');
+    expect(formatOrdinal(11)).toBe('11th');
+    expect(formatOrdinal(21)).toBe('21st');
+
+    expect(gradeRemark(GradeLetter.A)).toBe('Excellent');
+    expect(gradeRemark(GradeLetter.C)).toBe('Good');
+    expect(gradeRemark(GradeLetter.E)).toBe('Needs Improvement');
   });
 });

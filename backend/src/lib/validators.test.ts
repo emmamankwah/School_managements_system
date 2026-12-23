@@ -1,16 +1,24 @@
-import { OtpPurpose, PaymentMethod, Role, SchoolStatus } from '@prisma/client';
+import { AttendanceStatus, DayOfWeek, OtpPurpose, PaymentMethod, Role, SchoolStatus } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import { parsePagination } from './http';
 import {
   adminCreateSchoolSchema,
   adminUpdateSchoolSchema,
   adminUpdateUserSchema,
+  bulkAttendanceSchema,
+  bulkResultsSchema,
+  createAssignmentSchema,
+  createClassroomSchema,
   createPaymentSchema,
+  createSubjectSchema,
+  createTimetableSlotSchema,
   createUserSchema,
   forgotPasswordSchema,
+  promoteStudentsSchema,
   registerSchoolSchema,
   requestOtpSchema,
   resetPasswordSchema,
+  submitAssignmentSchema,
   updateSettingsSchema,
   updateUserSchema,
   verifyOtpSchema,
@@ -188,5 +196,56 @@ describe('validators & pagination', () => {
         role: Role.HEADMASTER,
       }),
     ).not.toThrow();
+  });
+
+  it('validates Academics classroom, timetable, bulk roll-call/gradebook, promotion, and assignment schemas', () => {
+    expect(createClassroomSchema.parse({ name: 'JHS 2A' }).capacity).toBe(40);
+    expect(createSubjectSchema.parse({ code: 'MTH', name: 'Mathematics' }).isCore).toBe(true);
+    expect(() =>
+      createTimetableSlotSchema.parse({
+        className: 'JHS 2',
+        dayOfWeek: DayOfWeek.MONDAY,
+        startTime: '08:00',
+        endTime: '09:00',
+        subjectName: 'Mathematics',
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      bulkAttendanceSchema.parse({
+        className: 'JHS 2',
+        date: '2026-12-23',
+        entries: [{ studentId: 'stu-1', status: AttendanceStatus.PRESENT }],
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      bulkResultsSchema.parse({
+        className: 'JHS 2',
+        subject: 'Mathematics',
+        entries: [{ studentId: 'stu-1', caScore: 34, examScore: 52 }],
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      promoteStudentsSchema.parse({ fromClass: 'JHS 1', toClass: 'JHS 2', action: 'PROMOTE' }),
+    ).not.toThrow();
+    expect(() =>
+      promoteStudentsSchema.parse({ fromClass: 'JHS 1', toClass: 'JHS 1', action: 'PROMOTE' }),
+    ).toThrow();
+    expect(() =>
+      promoteStudentsSchema.parse({ fromClass: 'JHS 3', action: 'GRADUATE' }),
+    ).not.toThrow();
+
+    expect(() =>
+      createAssignmentSchema.parse({
+        title: 'Algebra Homework',
+        subject: 'Mathematics',
+        className: 'JHS 2',
+        dueDate: '2026-12-30T17:00:00.000Z',
+        maxScore: 20,
+      }),
+    ).not.toThrow();
+    expect(() => submitAssignmentSchema.parse({ content: 'My completed solutions' })).not.toThrow();
   });
 });
