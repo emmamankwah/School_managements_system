@@ -3,6 +3,7 @@ import {
   AttendanceStatus,
   CalendarEventType,
   FeeStatus,
+  OtpPurpose,
   PaymentMethod,
   PaymentStatus,
   RecordStatus,
@@ -97,6 +98,22 @@ export const resetPasswordSchema = z.object({
     .string()
     .min(8, 'Password must be at least 8 characters long.')
     .max(128, 'Password must be at most 128 characters long.'),
+});
+
+export const requestOtpSchema = z.object({
+  institutionCode: z.string().trim().min(1, 'Institution code is required.'),
+  email: z.string().trim().email('Valid email address is required.'),
+  purpose: z.nativeEnum(OtpPurpose).optional().default(OtpPurpose.LOGIN),
+});
+
+export const verifyOtpSchema = z.object({
+  institutionCode: z.string().trim().min(1, 'Institution code is required.'),
+  email: z.string().trim().email('Valid email address is required.'),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Verification code must be a 6-digit number.'),
+  purpose: z.nativeEnum(OtpPurpose).optional().default(OtpPurpose.LOGIN),
 });
 
 export const createStudentSchema = z.object({

@@ -74,6 +74,12 @@ enum CalendarEventType {
   OTHER
 }
 
+enum OtpPurpose {
+  LOGIN
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
 model School {
   id              String   @id @default(cuid())
   institutionCode String   @unique
@@ -166,6 +172,7 @@ model User {
   reportSnapshots   ReportSnapshot[]     @relation("SnapshotCreator")
   settingsAudits    SettingsAuditLog[]   @relation("SettingsAuditActor")
   passwordResets    PasswordResetToken[]
+  emailOtps         EmailOtp[]
 
   @@unique([schoolId, email])
   @@index([schoolId, role])
@@ -415,4 +422,20 @@ model PasswordResetToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
+}
+
+model EmailOtp {
+  id          String     @id @default(cuid())
+  userId      String
+  purpose     OtpPurpose @default(LOGIN)
+  codeHash    String
+  attempts    Int        @default(0)
+  maxAttempts Int        @default(5)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, expiresAt])
 }

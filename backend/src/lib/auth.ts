@@ -84,6 +84,31 @@ export function verifyPasswordResetTokenHash(token: string, storedHash: string):
   return crypto.timingSafeEqual(a, b);
 }
 
+export function generateOtpCode(): string {
+  return crypto.randomInt(0, 1_000_000).toString().padStart(6, '0');
+}
+
+export function hashOtpCode(userId: string, purpose: string, code: string): string {
+  const secret = getRawSecret('JWT_REFRESH_SECRET', DEV_REFRESH_FALLBACK);
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`email-otp:${purpose}:${userId}:${code.trim()}`)
+    .digest('hex');
+}
+
+export function verifyOtpCodeHash(
+  userId: string,
+  purpose: string,
+  code: string,
+  storedHash: string,
+): boolean {
+  const expected = hashOtpCode(userId, purpose, code);
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(storedHash, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 export async function issueTokenPair(claims: JwtClaims) {
   const accessSecret = getSecretKey('JWT_ACCESS_SECRET', DEV_ACCESS_FALLBACK);
   const refreshSecret = getSecretKey('JWT_REFRESH_SECRET', DEV_REFRESH_FALLBACK);

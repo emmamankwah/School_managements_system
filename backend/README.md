@@ -1,6 +1,6 @@
 # ROT Ghana / EduPulse — Backend API (Next.js App Router + Prisma + PostgreSQL)
 
-Multi-tenant REST API built with **Next.js 15 App Router Route Handlers**, **Prisma ORM**, **PostgreSQL**, **Zod**, and **Jose JWT**, featuring strict 5-role RBAC (`HEADMASTER`, `TEACHER`, `STUDENT`, `PARENT`, `BURSAR`), integer pesewa fee ledgers, server-side grading & bulk re-grading, Paystack webhook HMAC verification, and CORS/security middleware.
+Multi-tenant REST API built with **Next.js 15 App Router Route Handlers**, **Prisma ORM**, **PostgreSQL**, **Zod**, and **Jose JWT**, featuring strict 5-role RBAC (`HEADMASTER`, `TEACHER`, `STUDENT`, `PARENT`, `BURSAR`), integer pesewa fee ledgers, server-side grading & bulk re-grading, Paystack webhook HMAC verification, Google SMTP Email OTP delivery, and CORS/security middleware.
 
 ## Quick Start
 
@@ -42,18 +42,33 @@ All seeded accounts share the development password **`EduPulse@2026`**:
 ## Key API Endpoints
 
 - `GET /api/v1/health` — service + database health check
-- `POST /api/v1/auth/register-school`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/change-password`, `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/reset-password`, `GET /api/v1/auth/me` (supports both `HttpOnly` cookies and `Authorization: Bearer`)
+- `POST /api/v1/auth/register-school`, `POST /api/v1/auth/login`, `POST /api/v1/auth/otp/request`, `POST /api/v1/auth/otp/verify`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/change-password`, `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/reset-password`, `GET /api/v1/auth/me` (supports both `HttpOnly` cookies and `Authorization: Bearer`)
 - `GET|POST /api/v1/users`, `GET|PATCH|DELETE /api/v1/users/:id` (Headmaster-only user provisioning & role management)
 - `GET|POST /api/v1/students`, `GET|PATCH|DELETE /api/v1/students/:id`
 - `GET|POST /api/v1/teachers`, `GET|PATCH|DELETE /api/v1/teachers/:id`
 - `GET|POST /api/v1/attendance`, `PATCH|DELETE /api/v1/attendance/:id`
 - `GET|POST /api/v1/results`, `PATCH|DELETE /api/v1/results/:id`
 - `GET|POST /api/v1/fees`, `PATCH|DELETE /api/v1/fees/:id`
-- `GET|POST /api/v1/payments`, `PATCH /api/v1/payments/:id`, `POST /api/v1/payments/webhooks/paystack`
+- `GET|POST /api/v1/payments`, `PATCH|DELETE /api/v1/payments/:id`, `POST /api/v1/payments/webhooks/paystack`
 - `GET|POST /api/v1/announcements`, `PATCH|DELETE /api/v1/announcements/:id`
 - `GET|POST /api/v1/calendar`, `PATCH|DELETE /api/v1/calendar/:id`
 - `GET|PATCH /api/v1/settings`, `GET /api/v1/settings/audit`
 - `GET /api/v1/reports/overview`, `GET|POST /api/v1/reports/snapshots`, `DELETE /api/v1/reports/snapshots/:id`
+
+## Google SMTP (Email OTP)
+
+To deliver 6-digit OTP emails through Gmail / Google Workspace SMTP, set these variables in `backend/.env`:
+
+```env
+SMTP_HOST="smtp.gmail.com"
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER="your-account@gmail.com"
+SMTP_PASS="your-16-char-google-app-password"
+SMTP_FROM="EduPulse Ghana <your-account@gmail.com>"
+```
+
+When `SMTP_USER` / `SMTP_PASS` are omitted in local development (`NODE_ENV=development`), OTP codes are logged to the server console and returned in `devOtpCode` so you can test locally before adding a Google App Password.
 
 ## Scripts
 
