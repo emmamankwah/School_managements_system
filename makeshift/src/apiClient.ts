@@ -239,6 +239,35 @@ export async function registerSchoolWithBackend(
   return data;
 }
 
+export interface ForgotPasswordResponse {
+  ok: boolean;
+  message: string;
+  devResetToken?: string;
+  expiresAt?: string;
+}
+
+export async function requestPasswordReset(input: {
+  institutionCode: string;
+  email: string;
+}): Promise<ForgotPasswordResponse> {
+  return apiFetch<ForgotPasswordResponse>('/auth/forgot-password', {
+    method: 'POST',
+    skipAuth: true,
+    body: JSON.stringify(input),
+  });
+}
+
+export async function resetPasswordWithToken(input: {
+  token: string;
+  newPassword: string;
+}): Promise<{ ok: boolean; message: string }> {
+  return apiFetch<{ ok: boolean; message: string }>('/auth/reset-password', {
+    method: 'POST',
+    skipAuth: true,
+    body: JSON.stringify(input),
+  });
+}
+
 export interface ManagedUser {
   id: string;
   schoolId: string;

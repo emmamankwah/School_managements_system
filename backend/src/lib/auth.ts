@@ -64,6 +64,23 @@ export function verifyRefreshTokenHash(token: string, storedHash: string): boole
   return crypto.timingSafeEqual(a, b);
 }
 
+export function generatePasswordResetToken(): string {
+  return crypto.randomBytes(32).toString('hex');
+}
+
+export function hashPasswordResetToken(token: string): string {
+  const secret = getRawSecret('JWT_REFRESH_SECRET', DEV_REFRESH_FALLBACK);
+  return crypto.createHmac('sha256', secret).update(`password-reset:${token}`).digest('hex');
+}
+
+export function verifyPasswordResetTokenHash(token: string, storedHash: string): boolean {
+  const expected = hashPasswordResetToken(token);
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(storedHash, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 export async function issueTokenPair(claims: JwtClaims) {
   const accessSecret = getSecretKey('JWT_ACCESS_SECRET', DEV_ACCESS_FALLBACK);
   const refreshSecret = getSecretKey('JWT_REFRESH_SECRET', DEV_REFRESH_FALLBACK);

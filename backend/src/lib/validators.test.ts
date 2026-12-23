@@ -4,7 +4,9 @@ import { parsePagination } from './http';
 import {
   createPaymentSchema,
   createUserSchema,
+  forgotPasswordSchema,
   registerSchoolSchema,
+  resetPasswordSchema,
   updateSettingsSchema,
   updateUserSchema,
 } from './validators';
@@ -106,5 +108,28 @@ describe('validators & pagination', () => {
         role: Role.TEACHER,
       }),
     ).not.toThrow();
+  });
+
+  it('validates forgot-password and reset-password payloads', () => {
+    expect(() =>
+      forgotPasswordSchema.parse({
+        institutionCode: 'adom.edupulse.gh',
+        email: 'headmaster@adom.edupulse.gh',
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      resetPasswordSchema.parse({
+        token: 'a'.repeat(64),
+        newPassword: 'NewStrongPassword@2026',
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      resetPasswordSchema.parse({
+        token: 'too-short',
+        newPassword: 'short',
+      }),
+    ).toThrow();
   });
 });

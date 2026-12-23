@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { RegisterSchoolInput } from '../apiClient';
+import {
+  requestPasswordReset,
+  resetPasswordWithToken,
+  type RegisterSchoolInput,
+} from '../apiClient';
 import { DEFAULT_SETTINGS, ROLES } from '../data';
 import { computeRate, parseCurrency } from '../utils';
 import type { EduPulseDb, Role, SchoolSettings } from '../types';
@@ -30,7 +34,7 @@ export interface LoginPageProps {
   settings?: SchoolSettings;
 }
 
-type AuthMode = 'signin' | 'register';
+type AuthMode = 'signin' | 'register' | 'forgot' | 'reset';
 
 export default function LoginPage({
   role,
@@ -61,6 +65,13 @@ export default function LoginPage({
   const [regHeadmasterName, setRegHeadmasterName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
+
+  // Password recovery fields
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [devResetToken, setDevResetToken] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -150,9 +161,67 @@ export default function LoginPage({
     }
   };
 
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    setDevResetToken(null);
+    setSubmitting(true);
+    try {
+      const res = await requestPasswordReset({
+        institutionCode: institutionCode.trim(),
+        email: email.trim(),
+      });
+      setSuccessMessage(res.message);
+      if (res.devResetToken) {
+        setDevResetToken(res.devResetToken);
+        setResetToken(res.devResetToken);
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Unable to request password reset right now.',
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    if (newPassword.length < 8) {
+      setErrorMessage('New password must be at least 8 characters long.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setErrorMessage('New passwords do not match.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await resetPasswordWithToken({
+        token: resetToken.trim(),
+        newPassword,
+      });
+      setPassword(newPassword);
+      setResetToken('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setDevResetToken(null);
+      setMode('signin');
+      setSuccessMessage(res.message);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to reset password.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
     setErrorMessage(null);
+    setSuccessMessage(null);
   };
 
   return (
@@ -202,28 +271,30 @@ export default function LoginPage({
           </div>
         </section>
         <section className="auth-card">
-          <div className="auth-mode-tabs" role="tablist" aria-label="Authentication mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'signin'}
-              className={`auth-mode-btn ${mode === 'signin' ? 'active' : ''}`}
-              onClick={() => switchMode('signin')}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'register'}
-              className={`auth-mode-btn ${mode === 'register' ? 'active' : ''}`}
-              onClick={() => switchMode('register')}
-            >
-              Register school
-            </button>
-          </div>
+          {(mode === 'signin' || mode === 'register') && (
+            <div className="auth-mode-tabs" role="tablist" aria-label="Authentication mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'signin'}
+                className={`auth-mode-btn ${mode === 'signin' ? 'active' : ''}`}
+                onClick={() => switchMode('signin')}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'register'}
+                className={`auth-mode-btn ${mode === 'register' ? 'active' : ''}`}
+                onClick={() => switchMode('register')}
+              >
+                Register school
+              </button>
+            </div>
+          )}
 
-          {mode === 'signin' ? (
+          {mode === 'signin' && (
             <>
               <div>
                 <span className="lp-eyebrow">Universal portal login</span>
@@ -262,7 +333,16 @@ export default function LoginPage({
                   />
                 </label>
                 <label className="auth-field">
-                  <span className="auth-field-head">Password</span>
+                  <span className="auth-field-head">
+                    <span>Password</span>
+                    <button
+                      type="button"
+                      className="auth-inline-link"
+                      onClick={() => switchMode('forgot')}
+                    >
+                      Forgot password?
+                    </button>
+                  </span>
                   <span className="auth-pwd-wrap">
                     <input
                       required
@@ -279,6 +359,15 @@ export default function LoginPage({
                     </button>
                   </span>
                 </label>
+                {successMessage && (
+                  <div
+                    role="status"
+                    className="badge green"
+                    style={{ justifyContent: 'center', padding: '8px 10px' }}
+                  >
+                    {successMessage}
+                  </div>
+                )}
                 {errorMessage && (
                   <div
                     role="alert"
@@ -293,7 +382,9 @@ export default function LoginPage({
                 </button>
               </form>
             </>
-          ) : (
+          )}
+
+          {mode === 'register' && (
             <>
               <div>
                 <span className="lp-eyebrow">New institution onboarding</span>
@@ -389,6 +480,140 @@ export default function LoginPage({
                 <button type="submit" className="lp-btn primary" disabled={submitting}>
                   {submitting ? 'Creating school workspace…' : 'Create school & sign in'}
                 </button>
+              </form>
+            </>
+          )}
+
+          {mode === 'forgot' && (
+            <>
+              <div>
+                <span className="lp-eyebrow">Account recovery</span>
+                <h2>Reset your password</h2>
+              </div>
+              <form className="auth-form" onSubmit={(e) => void handleForgotSubmit(e)}>
+                <label className="auth-field">
+                  <span className="auth-field-head">Institution code</span>
+                  <input
+                    required
+                    value={institutionCode}
+                    onChange={(e) => setInstitutionCode(e.target.value)}
+                  />
+                </label>
+                <label className="auth-field">
+                  <span className="auth-field-head">Account email</span>
+                  <input
+                    required
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </label>
+                {successMessage && (
+                  <div className="auth-status" role="status">
+                    <span>{successMessage}</span>
+                    {devResetToken && (
+                      <small style={{ wordBreak: 'break-all' }}>
+                        Dev reset token: <code>{devResetToken}</code>
+                      </small>
+                    )}
+                  </div>
+                )}
+                {errorMessage && (
+                  <div
+                    role="alert"
+                    className="badge red"
+                    style={{ justifyContent: 'center', padding: '8px 10px' }}
+                  >
+                    {errorMessage}
+                  </div>
+                )}
+                <button type="submit" className="lp-btn primary" disabled={submitting}>
+                  {submitting ? 'Requesting token…' : 'Request reset token'}
+                </button>
+                <div className="auth-footer-box">
+                  <button
+                    type="button"
+                    className="auth-inline-link"
+                    onClick={() => switchMode('reset')}
+                  >
+                    I already have a reset token →
+                  </button>
+                  <button
+                    type="button"
+                    className="auth-inline-link"
+                    onClick={() => switchMode('signin')}
+                  >
+                    ← Back to sign in
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
+
+          {mode === 'reset' && (
+            <>
+              <div>
+                <span className="lp-eyebrow">Complete recovery</span>
+                <h2>Set a new password</h2>
+              </div>
+              <form className="auth-form" onSubmit={(e) => void handleResetSubmit(e)}>
+                <label className="auth-field">
+                  <span className="auth-field-head">Reset token</span>
+                  <input
+                    required
+                    placeholder="Paste your 64-character reset token"
+                    value={resetToken}
+                    onChange={(e) => setResetToken(e.target.value)}
+                  />
+                </label>
+                <label className="auth-field">
+                  <span className="auth-field-head">New password (min 8 chars)</span>
+                  <input
+                    required
+                    minLength={8}
+                    type={show ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
+                </label>
+                <label className="auth-field">
+                  <span className="auth-field-head">Confirm new password</span>
+                  <input
+                    required
+                    minLength={8}
+                    type={show ? 'text' : 'password'}
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  />
+                </label>
+                {errorMessage && (
+                  <div
+                    role="alert"
+                    className="badge red"
+                    style={{ justifyContent: 'center', padding: '8px 10px' }}
+                  >
+                    {errorMessage}
+                  </div>
+                )}
+                <button type="submit" className="lp-btn primary" disabled={submitting}>
+                  {submitting ? 'Updating password…' : 'Update password'}
+                </button>
+                <div className="auth-footer-box">
+                  <button
+                    type="button"
+                    className="auth-inline-link"
+                    onClick={() => switchMode('forgot')}
+                  >
+                    ← Request a new token
+                  </button>
+                  <button
+                    type="button"
+                    className="auth-inline-link"
+                    onClick={() => switchMode('signin')}
+                  >
+                    Back to sign in
+                  </button>
+                </div>
               </form>
             </>
           )}

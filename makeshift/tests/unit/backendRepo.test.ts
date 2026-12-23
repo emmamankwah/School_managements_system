@@ -10,6 +10,8 @@ import {
   loginWithBackend,
   logoutFromBackend,
   registerSchoolWithBackend,
+  requestPasswordReset,
+  resetPasswordWithToken,
   setStoredSession,
   subscribeAuthExpired,
   updateManagedUser,
@@ -412,5 +414,39 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
     const deleted = await deleteManagedUser('u-bursar');
     expect(deleted.deleted).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(5);
+  });
+
+  it('requests and completes password reset flow', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/auth/forgot-password') && init?.method === 'POST') {
+        return jsonResponse({
+          ok: true,
+          message: 'Reset token issued.',
+          devResetToken: 'a'.repeat(64),
+        });
+      }
+      if (url.endsWith('/auth/reset-password') && init?.method === 'POST') {
+        return jsonResponse({
+          ok: true,
+          message: 'Password has been reset.',
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const forgot = await requestPasswordReset({
+      institutionCode: 'adom.edupulse.gh',
+      email: 'headmaster@adom.edupulse.gh',
+    });
+    expect(forgot.ok).toBe(true);
+    expect(forgot.devResetToken).toHaveLength(64);
+
+    const reset = await resetPasswordWithToken({
+      token: forgot.devResetToken!,
+      newPassword: 'UpdatedPassword@2026',
+    });
+    expect(reset.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

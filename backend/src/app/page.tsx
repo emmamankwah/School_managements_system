@@ -6,6 +6,8 @@ export default function ApiIndexPage() {
     'POST /api/v1/auth/refresh',
     'POST /api/v1/auth/logout',
     'POST /api/v1/auth/change-password',
+    'POST /api/v1/auth/forgot-password',
+    'POST /api/v1/auth/reset-password',
     'GET  /api/v1/auth/me',
     'GET|POST /api/v1/users',
     'GET|PATCH|DELETE /api/v1/users/:id',

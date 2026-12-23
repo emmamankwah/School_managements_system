@@ -86,6 +86,19 @@ export const changePasswordSchema = z.object({
     .max(128, 'Password must be at most 128 characters long.'),
 });
 
+export const forgotPasswordSchema = z.object({
+  institutionCode: z.string().trim().min(1, 'Institution code is required.'),
+  email: z.string().trim().email('Valid email address is required.'),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().min(32, 'Invalid or incomplete reset token.').max(256),
+  newPassword: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long.')
+    .max(128, 'Password must be at most 128 characters long.'),
+});
+
 export const createStudentSchema = z.object({
   studentCode: z.string().trim().min(1).optional(),
   fullName: z.string().trim().min(1),

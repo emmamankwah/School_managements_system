@@ -2,9 +2,12 @@ import { Role } from '@prisma/client';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   assertRole,
+  generatePasswordResetToken,
+  hashPasswordResetToken,
   hashRefreshToken,
   issueTokenPair,
   verifyAccessToken,
+  verifyPasswordResetTokenHash,
   verifyRefreshToken,
   verifyRefreshTokenHash,
 } from './auth';
@@ -80,5 +83,19 @@ describe('auth JWT, refresh hashing, rate limiting & RBAC helpers', () => {
 
     clearRateLimit('login:test');
     expect(() => checkRateLimit('login:test', 2, 60_000)).not.toThrow();
+  });
+
+  it('generates and verifies HMAC-SHA256 password reset tokens with domain separation', () => {
+    const token1 = generatePasswordResetToken();
+    const token2 = generatePasswordResetToken();
+
+    expect(token1).toHaveLength(64);
+    expect(token1).not.toBe(token2);
+
+    const hash1 = hashPasswordResetToken(token1);
+    expect(verifyPasswordResetTokenHash(token1, hash1)).toBe(true);
+    expect(verifyPasswordResetTokenHash(token2, hash1)).toBe(false);
+    // Domain separation from refresh token hashes
+    expect(hash1).not.toBe(hashRefreshToken(token1));
   });
 });
