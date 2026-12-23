@@ -1602,6 +1602,15 @@ a { color: inherit; text-decoration: none; }
   .report-card-sheet { border: 0; box-shadow: none; padding: 0; max-width: 100%; }
 }
 
+/* Onboarding CSV Import & Media Upload Components */
+.csv-template-box { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; }
+.csv-preview-box { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #cbd5e1; }
+.csv-error-list { margin: 0; padding-left: 18px; color: #b91c1c; font-size: 12px; display: grid; gap: 3px; }
+.media-upload-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 14px; border-radius: 10px; background: #f8fafc; border: 1px dashed #cbd5e1; }
+.media-logo-preview { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; border: 1px solid #dbe4f0; background: #fff; }
+.record-avatar { width: 30px; height: 30px; border-radius: 999px; object-fit: cover; border: 1px solid #dbe4f0; vertical-align: middle; margin-right: 8px; }
+.school-logo-img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; display: block; }
+
 /* =========================================================
    RESPONSIVE BREAKPOINTS (1024px, 768px, 375px, 320px)
    ========================================================= */
