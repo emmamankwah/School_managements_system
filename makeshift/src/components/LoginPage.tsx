@@ -380,7 +380,7 @@ export default function LoginPage({
                   </div>
                 )}
                 <button type="submit" className="lp-btn primary" disabled={submitting}>
-                  {submitting ? 'Signing in…' : `Enter ${role} portal`}
+                  {submitting ? 'Verifying credentials…' : `Continue to 2FA (${role})`}
                 </button>
                 {onOpenOtp && (
                   <>
@@ -492,7 +492,7 @@ export default function LoginPage({
                   </div>
                 )}
                 <button type="submit" className="lp-btn primary" disabled={submitting}>
-                  {submitting ? 'Creating school workspace…' : 'Create school & sign in'}
+                  {submitting ? 'Creating school workspace…' : 'Create school & verify email'}
                 </button>
               </form>
             </>

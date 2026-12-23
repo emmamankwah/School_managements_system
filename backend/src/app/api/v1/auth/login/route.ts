@@ -1,7 +1,9 @@
 import * as bcrypt from 'bcryptjs';
+import { OtpPurpose } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
-import { hashRefreshToken, issueTokenPair, NO_STORE_HEADERS, setAuthCookies } from '@/lib/auth';
+import { NO_STORE_HEADERS } from '@/lib/auth';
 import { ApiError, handleRoute, parseJsonBody } from '@/lib/http';
+import { issueEmailOtpChallenge } from '@/lib/otp';
 import { prisma } from '@/lib/prisma';
 import { checkRateLimit, clearRateLimit, getClientIp } from '@/lib/rate-limit';
 import { loginSchema } from '@/lib/validators';
@@ -40,38 +42,30 @@ export async function POST(req: NextRequest) {
 
     clearRateLimit(rateKey);
 
-    const tokens = await issueTokenPair({
-      sub: user.id,
-      schoolId: school.id,
-      institutionCode: school.institutionCode,
+    const purpose = user.emailVerifiedAt ? OtpPurpose.LOGIN : OtpPurpose.EMAIL_VERIFICATION;
+    const challenge = await issueEmailOtpChallenge({
+      userId: user.id,
       email: user.email,
       fullName: user.fullName,
-      role: user.role,
+      schoolName: school.schoolName,
+      purpose,
+      enforceCooldown: false,
     });
 
-    const refreshTokenHash = hashRefreshToken(tokens.refreshToken);
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { refreshTokenHash, lastLoginAt: new Date() },
-    });
+    const message =
+      purpose === OtpPurpose.EMAIL_VERIFICATION
+        ? 'Password verified. Please verify your email with the 6-digit code sent to your inbox.'
+        : 'Password verified. Enter the 6-digit 2FA verification code sent to your email.';
 
-    const res = NextResponse.json(
+    return NextResponse.json(
       {
-        ...tokens,
-        user: {
-          id: user.id,
-          email: user.email,
-          fullName: user.fullName,
-          role: user.role,
-          schoolId: school.id,
-          institutionCode: school.institutionCode,
-          schoolName: school.schoolName,
-          brandColor: school.brandColor,
-        },
+        requiresOtp: true,
+        institutionCode: school.institutionCode,
+        email: user.email,
+        message,
+        ...challenge,
       },
       { headers: NO_STORE_HEADERS },
     );
-    setAuthCookies(res, tokens);
-    return res;
   });
 }

@@ -32,6 +32,25 @@ export interface AuthSession {
   user: AuthUserSummary;
 }
 
+export interface AuthOtpChallenge {
+  requiresOtp: true;
+  purpose: OtpPurpose;
+  institutionCode: string;
+  email: string;
+  schoolName?: string;
+  delivery: 'smtp' | 'dev-fallback';
+  expiresAt?: string;
+  resendAfterSec: number;
+  message: string;
+  devOtpCode?: string;
+}
+
+export type AuthLoginResult = AuthSession | AuthOtpChallenge;
+
+export function isAuthOtpChallenge(result: AuthLoginResult): result is AuthOtpChallenge {
+  return 'requiresOtp' in result && result.requiresOtp === true;
+}
+
 // Keep JWTs strictly in module memory; browser persistence uses HttpOnly cookies on the backend
 let inMemoryAccessToken: string | null = null;
 let inMemoryRefreshToken: string | null = null;
@@ -239,13 +258,15 @@ export async function loginWithBackend(input: {
   institutionCode: string;
   email: string;
   password: string;
-}): Promise<AuthSession> {
-  const data = await apiFetch<AuthSession>('/auth/login', {
+}): Promise<AuthLoginResult> {
+  const data = await apiFetch<AuthLoginResult>('/auth/login', {
     method: 'POST',
     skipAuth: true,
     body: JSON.stringify(input),
   });
-  setStoredSession(data);
+  if (!isAuthOtpChallenge(data)) {
+    setStoredSession(data);
+  }
   return data;
 }
 
@@ -262,13 +283,15 @@ export interface RegisterSchoolInput {
 
 export async function registerSchoolWithBackend(
   input: RegisterSchoolInput,
-): Promise<AuthSession> {
-  const data = await apiFetch<AuthSession>('/auth/register-school', {
+): Promise<AuthLoginResult> {
+  const data = await apiFetch<AuthLoginResult>('/auth/register-school', {
     method: 'POST',
     skipAuth: true,
     body: JSON.stringify(input),
   });
-  setStoredSession(data);
+  if (!isAuthOtpChallenge(data)) {
+    setStoredSession(data);
+  }
   return data;
 }
 

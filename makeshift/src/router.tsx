@@ -18,6 +18,7 @@ import {
   backendRoleToUiRole,
   fetchCurrentUser,
   getStoredSession,
+  isAuthOtpChallenge,
   isStrictAuthRequired,
   loginWithBackend,
   logoutFromBackend,
@@ -49,6 +50,11 @@ import type {
   ToastTone,
 } from './types';
 
+type AuthActionOutcome =
+  | { status: 'signed_in' }
+  | { status: 'otp_required'; draft: OtpFlowDraft }
+  | { status: 'error'; message: string };
+
 interface AppContextValue {
   db: EduPulseDb;
   settings: SchoolSettings;
@@ -56,9 +62,9 @@ interface AppContextValue {
   setRole: (role: Role) => void;
   authUser: AuthUserSummary | null;
   authHydrating: boolean;
-  signIn: (credentials: LoginCredentials) => Promise<string | null>;
+  signIn: (credentials: LoginCredentials) => Promise<AuthActionOutcome>;
   completeOtpSignIn: (session: AuthSession) => Promise<void>;
-  registerSchool: (input: RegisterSchoolInput) => Promise<string | null>;
+  registerSchool: (input: RegisterSchoolInput) => Promise<AuthActionOutcome>;
   signOut: () => Promise<void>;
   otpDraft: OtpFlowDraft | null;
   setOtpDraft: (draft: OtpFlowDraft | null) => void;
@@ -170,45 +176,91 @@ function RootLayout() {
   }, [queryClient]);
 
   const signIn = useCallback(
-    async (credentials: LoginCredentials): Promise<string | null> => {
+    async (credentials: LoginCredentials): Promise<AuthActionOutcome> => {
       try {
-        const session = await loginWithBackend({
+        const result = await loginWithBackend({
           institutionCode: credentials.institutionCode,
           email: credentials.email,
           password: credentials.password,
         });
-        const uiRole = backendRoleToUiRole(session.user.role);
-        setAuthUser(session.user);
+        if (isAuthOtpChallenge(result)) {
+          const draft: OtpFlowDraft = {
+            institutionCode: result.institutionCode,
+            email: result.email,
+            purpose: result.purpose,
+            delivery: result.delivery,
+            expiresAt: result.expiresAt,
+            resendAfterSec: result.resendAfterSec || 30,
+            devOtpCode: result.devOtpCode,
+            message: result.message,
+          };
+          setOtpDraft(draft);
+          showToast(
+            result.delivery === 'smtp'
+              ? 'Password verified — check your email for your 6-digit OTP.'
+              : 'Password verified — enter the 6-digit OTP (dev mode).',
+            'success',
+          );
+          return { status: 'otp_required', draft };
+        }
+        const uiRole = backendRoleToUiRole(result.user.role);
+        setAuthUser(result.user);
         setRole(uiRole);
         await queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
-        showToast(`Signed in as ${session.user.fullName} (Live API)`, 'success');
-        return null;
+        showToast(`Signed in as ${result.user.fullName} (Live API)`, 'success');
+        return { status: 'signed_in' };
       } catch (err) {
         if (err instanceof ApiRequestError && err.isNetworkError && !isStrictAuthRequired()) {
           // Graceful offline demo fallback when backend server is not running (disabled in strict auth mode)
           setAuthUser(null);
           setRole(credentials.role);
           showToast('Backend API unreachable — entered offline demo mode.', 'warning');
-          return null;
+          return { status: 'signed_in' };
         }
-        return err instanceof Error ? err.message : 'Unable to sign in.';
+        return {
+          status: 'error',
+          message: err instanceof Error ? err.message : 'Unable to sign in.',
+        };
       }
     },
     [queryClient, showToast],
   );
 
   const registerSchool = useCallback(
-    async (input: RegisterSchoolInput): Promise<string | null> => {
+    async (input: RegisterSchoolInput): Promise<AuthActionOutcome> => {
       try {
-        const session = await registerSchoolWithBackend(input);
-        const uiRole = backendRoleToUiRole(session.user.role);
-        setAuthUser(session.user);
+        const result = await registerSchoolWithBackend(input);
+        if (isAuthOtpChallenge(result)) {
+          const draft: OtpFlowDraft = {
+            institutionCode: result.institutionCode,
+            email: result.email,
+            purpose: result.purpose,
+            delivery: result.delivery,
+            expiresAt: result.expiresAt,
+            resendAfterSec: result.resendAfterSec || 30,
+            devOtpCode: result.devOtpCode,
+            message: result.message,
+          };
+          setOtpDraft(draft);
+          showToast(
+            result.delivery === 'smtp'
+              ? 'School created! Verify your email with the 6-digit OTP sent via Google SMTP.'
+              : 'School created! Enter the 6-digit OTP to verify your email.',
+            'success',
+          );
+          return { status: 'otp_required', draft };
+        }
+        const uiRole = backendRoleToUiRole(result.user.role);
+        setAuthUser(result.user);
         setRole(uiRole);
         await queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
-        showToast(`Welcome to ${session.user.schoolName}! Workspace ready.`, 'success');
-        return null;
+        showToast(`Welcome to ${result.user.schoolName}! Workspace ready.`, 'success');
+        return { status: 'signed_in' };
       } catch (err) {
-        return err instanceof Error ? err.message : 'Unable to register school.';
+        return {
+          status: 'error',
+          message: err instanceof Error ? err.message : 'Unable to register school.',
+        };
       }
     },
     [queryClient, showToast],
@@ -369,26 +421,38 @@ function LoginRoute() {
 
   const handleSignIn = useCallback(
     async (credentials: LoginCredentials) => {
-      const error = await signIn(credentials);
-      if (!error) {
+      const outcome = await signIn(credentials);
+      if (outcome.status === 'otp_required') {
+        void navigate({ to: '/otp/verify' });
+        window.scrollTo(0, 0);
+        return null;
+      }
+      if (outcome.status === 'signed_in') {
         bypassNextUnsavedBlock();
         void navigate({ to: '/portal' });
         window.scrollTo(0, 0);
+        return null;
       }
-      return error;
+      return outcome.message;
     },
     [signIn, bypassNextUnsavedBlock, navigate],
   );
 
   const handleRegisterSchool = useCallback(
     async (input: RegisterSchoolInput) => {
-      const error = await registerSchool(input);
-      if (!error) {
+      const outcome = await registerSchool(input);
+      if (outcome.status === 'otp_required') {
+        void navigate({ to: '/otp/verify' });
+        window.scrollTo(0, 0);
+        return null;
+      }
+      if (outcome.status === 'signed_in') {
         bypassNextUnsavedBlock();
         void navigate({ to: '/portal' });
         window.scrollTo(0, 0);
+        return null;
       }
-      return error;
+      return outcome.message;
     },
     [registerSchool, bypassNextUnsavedBlock, navigate],
   );

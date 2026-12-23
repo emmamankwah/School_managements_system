@@ -8,6 +8,7 @@ import {
   fetchCurrentUser,
   fetchManagedUsers,
   getStoredSession,
+  isAuthOtpChallenge,
   loginWithBackend,
   logoutFromBackend,
   registerSchoolWithBackend,
@@ -78,7 +79,7 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
     expect(backendRoleToUiRole('BURSAR')).toBe('Bursar');
   });
 
-  it('authenticates via POST /auth/login, stores session, and clears on logout', async () => {
+  it('enforces 2FA OTP challenge on POST /auth/login, completes via /auth/otp/verify, and clears on logout', async () => {
     const mockSession: AuthSession = {
       accessToken: 'access-1',
       refreshToken: 'refresh-1',
@@ -96,18 +97,40 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
       expect(init?.credentials).toBe('include');
-      if (url.endsWith('/auth/login')) return jsonResponse(mockSession);
+      if (url.endsWith('/auth/login')) {
+        return jsonResponse({
+          requiresOtp: true,
+          purpose: 'LOGIN',
+          institutionCode: 'adom.edupulse.gh',
+          email: 'headmaster@adom.edupulse.gh',
+          delivery: 'smtp',
+          resendAfterSec: 30,
+          message: 'Password verified. Enter your 6-digit OTP.',
+        });
+      }
+      if (url.endsWith('/auth/otp/verify')) return jsonResponse({ ok: true, purpose: 'LOGIN', ...mockSession });
       if (url.endsWith('/auth/logout')) return jsonResponse({ ok: true });
       return jsonResponse({}, 404);
     });
 
-    const session = await loginWithBackend({
+    const loginResult = await loginWithBackend({
       institutionCode: 'adom.edupulse.gh',
       email: 'headmaster@adom.edupulse.gh',
       password: 'EduPulse@2026',
     });
 
-    expect(session.user.fullName).toBe('Dr. Ama Ofori');
+    expect(isAuthOtpChallenge(loginResult)).toBe(true);
+    // Session must NOT be stored before OTP verification completes
+    expect(getStoredSession()).toBeNull();
+
+    const verified = await verifyEmailOtp({
+      institutionCode: 'adom.edupulse.gh',
+      email: 'headmaster@adom.edupulse.gh',
+      code: '482910',
+      purpose: 'LOGIN',
+    });
+
+    expect(verified.user?.fullName).toBe('Dr. Ama Ofori');
     expect(getStoredSession()?.accessToken).toBe('access-1');
     // Security: raw JWTs must never be persisted into localStorage (only non-sensitive user hint)
     const persisted = window.localStorage.getItem(AUTH_SESSION_KEY) || '';
@@ -117,7 +140,7 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
 
     await logoutFromBackend();
     expect(getStoredSession()).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('hydrates EduPulseDb from backend endpoints with pesewa -> GHS conversion and saves mutations back', async () => {
@@ -339,7 +362,21 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
       const url = String(input);
       const method = init?.method || 'GET';
       if (url.endsWith('/auth/register-school') && method === 'POST') {
-        return jsonResponse(mockRegSession, 201);
+        return jsonResponse(
+          {
+            requiresOtp: true,
+            purpose: 'EMAIL_VERIFICATION',
+            institutionCode: 'ridgeway.edupulse.gh',
+            email: 'head@ridgeway.gh',
+            delivery: 'smtp',
+            resendAfterSec: 30,
+            message: 'Verify your email with the 6-digit OTP.',
+          },
+          201,
+        );
+      }
+      if (url.endsWith('/auth/otp/verify') && method === 'POST') {
+        return jsonResponse({ ok: true, purpose: 'EMAIL_VERIFICATION', ...mockRegSession });
       }
       if (url.includes('/users') && method === 'GET') {
         return jsonResponse({
@@ -394,7 +431,7 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
       return jsonResponse({}, 404);
     });
 
-    const session = await registerSchoolWithBackend({
+    const regResult = await registerSchoolWithBackend({
       schoolName: 'Ridgeway Academy',
       institutionCode: 'ridgeway.edupulse.gh',
       location: 'Accra, Ghana',
@@ -403,7 +440,16 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
       email: 'head@ridgeway.gh',
       password: 'StrongPassword@2026',
     });
-    expect(session.user.schoolName).toBe('Ridgeway Academy');
+    expect(isAuthOtpChallenge(regResult)).toBe(true);
+    expect(getStoredSession()).toBeNull();
+
+    const verifiedReg = await verifyEmailOtp({
+      institutionCode: 'ridgeway.edupulse.gh',
+      email: 'head@ridgeway.gh',
+      code: '654321',
+      purpose: 'EMAIL_VERIFICATION',
+    });
+    expect(verifiedReg.user?.schoolName).toBe('Ridgeway Academy');
     expect(getStoredSession()?.accessToken).toBe('reg-access');
 
     const listed = await fetchManagedUsers({ role: 'HEADMASTER' });
@@ -422,7 +468,7 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
 
     const deleted = await deleteManagedUser('u-bursar');
     expect(deleted.deleted).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
   });
 
   it('requests and completes password reset flow', async () => {

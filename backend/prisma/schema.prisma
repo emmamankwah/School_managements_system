@@ -155,6 +155,7 @@ model User {
   phone            String?
   role             Role
   isActive         Boolean   @default(true)
+  emailVerifiedAt  DateTime?
   refreshTokenHash String?
   lastLoginAt      DateTime?
   createdAt        DateTime  @default(now())

@@ -84,6 +84,7 @@ async function main() {
         fullName: 'Dr. Ama Ofori',
         phone: '+233 30 255 0182',
         role: Role.HEADMASTER,
+        emailVerifiedAt: new Date(),
       },
     }),
     prisma.user.upsert({
@@ -96,6 +97,7 @@ async function main() {
         fullName: 'Esi Addo',
         phone: '024 621 0918',
         role: Role.TEACHER,
+        emailVerifiedAt: new Date(),
       },
     }),
     prisma.user.upsert({
@@ -108,6 +110,7 @@ async function main() {
         fullName: 'Akosua Owusu',
         phone: '+233 24 111 2233',
         role: Role.BURSAR,
+        emailVerifiedAt: new Date(),
       },
     }),
     prisma.user.upsert({
@@ -120,6 +123,7 @@ async function main() {
         fullName: 'Ama Serwaa Mensah',
         phone: '024 555 0182',
         role: Role.STUDENT,
+        emailVerifiedAt: new Date(),
       },
     }),
     prisma.user.upsert({
@@ -132,6 +136,7 @@ async function main() {
         fullName: 'Kwame Mensah',
         phone: '024 555 0182',
         role: Role.PARENT,
+        emailVerifiedAt: new Date(),
       },
     }),
   ]);

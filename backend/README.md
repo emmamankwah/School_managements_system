@@ -55,7 +55,9 @@ All seeded accounts share the development password **`EduPulse@2026`**:
 - `GET|PATCH /api/v1/settings`, `GET /api/v1/settings/audit`
 - `GET /api/v1/reports/overview`, `GET|POST /api/v1/reports/snapshots`, `DELETE /api/v1/reports/snapshots/:id`
 
-## Google SMTP (Email OTP)
+## Google SMTP (Email OTP & 2FA)
+
+Both **password sign-in (`POST /api/v1/auth/login`)** and **school registration (`POST /api/v1/auth/register-school`)** enforce a 6-digit Email OTP challenge via `POST /api/v1/auth/otp/verify` before issuing JWTs and `HttpOnly` auth cookies.
 
 To deliver 6-digit OTP emails through Gmail / Google Workspace SMTP, set these variables in `backend/.env`:
 

@@ -46,7 +46,7 @@ export default function OtpVerifyPage({
 
   const [institutionCode, setInstitutionCode] = useState(draft?.institutionCode || defaultCode);
   const [email, setEmail] = useState(draft?.email || '');
-  const [purpose] = useState<OtpPurpose>(draft?.purpose ?? 'LOGIN');
+  const [purpose, setPurpose] = useState<OtpPurpose>(draft?.purpose ?? 'LOGIN');
   const [digits, setDigits] = useState<string[]>(() => Array(CODE_LENGTH).fill(''));
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
@@ -71,6 +71,8 @@ export default function OtpVerifyPage({
   useEffect(() => {
     if (draft?.institutionCode) setInstitutionCode(draft.institutionCode);
     if (draft?.email) setEmail(draft.email);
+    if (draft?.purpose) setPurpose(draft.purpose);
+    if (draft?.message) setStatusMessage(draft.message);
     if (draft?.expiresAt) {
       const diff = Math.floor((new Date(draft.expiresAt).getTime() - Date.now()) / 1000);
       setRemainingSeconds(Math.max(0, diff));
@@ -269,11 +271,19 @@ export default function OtpVerifyPage({
       <main className="auth-main">
         <section className="auth-left">
           <div>
-            <span className="lp-eyebrow">One-time verification</span>
+            <span className="lp-eyebrow">
+              {purpose === 'EMAIL_VERIFICATION'
+                ? 'Email Verification'
+                : purpose === 'PASSWORD_RESET'
+                  ? 'Password Recovery'
+                  : 'Two-Factor Verification'}
+            </span>
             <h1>
               {verifiedResetToken
                 ? 'Choose your new portal password'
-                : 'Check your inbox for the 6-digit code'}
+                : purpose === 'EMAIL_VERIFICATION'
+                  ? 'Verify your email to activate your workspace'
+                  : 'Check your inbox for the 6-digit code'}
             </h1>
             <p>
               {verifiedResetToken
@@ -404,7 +414,9 @@ export default function OtpVerifyPage({
                     ? 'Verifying code…'
                     : purpose === 'PASSWORD_RESET'
                       ? 'Verify code & continue'
-                      : 'Verify & sign in'}
+                      : purpose === 'EMAIL_VERIFICATION'
+                        ? 'Verify email & enter workspace'
+                        : 'Verify & sign in'}
                 </button>
 
                 <div className="otp-resend-row">

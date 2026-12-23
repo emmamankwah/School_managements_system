@@ -132,6 +132,9 @@ export async function POST(req: NextRequest) {
       data: {
         refreshTokenHash: hashRefreshToken(tokens.refreshToken),
         lastLoginAt: now,
+        ...(purpose === OtpPurpose.EMAIL_VERIFICATION || !user.emailVerifiedAt
+          ? { emailVerifiedAt: now }
+          : {}),
       },
     });
 

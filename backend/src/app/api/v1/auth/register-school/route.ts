@@ -1,8 +1,9 @@
 import * as bcrypt from 'bcryptjs';
-import { Role } from '@prisma/client';
+import { OtpPurpose, Role } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
-import { hashRefreshToken, issueTokenPair, NO_STORE_HEADERS, setAuthCookies } from '@/lib/auth';
+import { NO_STORE_HEADERS } from '@/lib/auth';
 import { ApiError, handleRoute, parseJsonBody } from '@/lib/http';
+import { issueEmailOtpChallenge } from '@/lib/otp';
 import { prisma } from '@/lib/prisma';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { registerSchoolSchema } from '@/lib/validators';
@@ -64,44 +65,33 @@ export async function POST(req: NextRequest) {
           phone: dto.contactPhone,
           role: Role.HEADMASTER,
           isActive: true,
-          lastLoginAt: new Date(),
+          emailVerifiedAt: null,
         },
       });
 
       return { school: createdSchool, user: createdUser };
     });
 
-    const tokens = await issueTokenPair({
-      sub: user.id,
-      schoolId: school.id,
-      institutionCode: school.institutionCode,
+    const challenge = await issueEmailOtpChallenge({
+      userId: user.id,
       email: user.email,
       fullName: user.fullName,
-      role: user.role,
+      schoolName: school.schoolName,
+      purpose: OtpPurpose.EMAIL_VERIFICATION,
+      enforceCooldown: false,
     });
 
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { refreshTokenHash: hashRefreshToken(tokens.refreshToken) },
-    });
-
-    const res = NextResponse.json(
+    return NextResponse.json(
       {
-        ...tokens,
-        user: {
-          id: user.id,
-          email: user.email,
-          fullName: user.fullName,
-          role: user.role,
-          schoolId: school.id,
-          institutionCode: school.institutionCode,
-          schoolName: school.schoolName,
-          brandColor: school.brandColor,
-        },
+        requiresOtp: true,
+        institutionCode: school.institutionCode,
+        email: user.email,
+        schoolName: school.schoolName,
+        message:
+          'School workspace created! Enter the 6-digit verification code sent to your email to verify your account and sign in.',
+        ...challenge,
       },
       { status: 201, headers: NO_STORE_HEADERS },
     );
-    setAuthCookies(res, tokens);
-    return res;
   });
 }
