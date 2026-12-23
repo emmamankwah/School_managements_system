@@ -1,9 +1,12 @@
 import crypto from 'node:crypto';
 import { Role } from '@prisma/client';
 import { SignJWT, jwtVerify } from 'jose';
-import type { NextRequest } from 'next/server';
+import type { NextRequest, NextResponse } from 'next/server';
 import { ApiError } from './http';
 import { prisma } from './prisma';
+
+export const ACCESS_COOKIE_NAME = 'edupulse_access_token';
+export const REFRESH_COOKIE_NAME = 'edupulse_refresh_token';
 
 export interface AuthenticatedUser {
   userId: string;
@@ -165,16 +168,64 @@ export async function verifyRefreshToken(token: string): Promise<JwtClaims> {
   }
 }
 
+export function setAuthCookies(
+  res: NextResponse,
+  tokens: { accessToken: string; refreshToken: string },
+): void {
+  const secure = process.env.NODE_ENV === 'production';
+  res.cookies.set(ACCESS_COOKIE_NAME, tokens.accessToken, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure,
+    path: '/api/v1',
+    maxAge: 60 * 15, // 15 minutes
+  });
+  res.cookies.set(REFRESH_COOKIE_NAME, tokens.refreshToken, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure,
+    path: '/api/v1/auth',
+    maxAge: 60 * 60 * 24 * 7, // 7 days
+  });
+}
+
+export function clearAuthCookies(res: NextResponse): void {
+  const secure = process.env.NODE_ENV === 'production';
+  res.cookies.set(ACCESS_COOKIE_NAME, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure,
+    path: '/api/v1',
+    maxAge: 0,
+  });
+  res.cookies.set(REFRESH_COOKIE_NAME, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure,
+    path: '/api/v1/auth',
+    maxAge: 0,
+  });
+}
+
 export function extractBearerToken(req: NextRequest): string {
   const header = req.headers.get('authorization');
-  if (!header || !header.startsWith('Bearer ')) {
-    throw new ApiError(401, 'Missing Bearer authorization token.');
+  if (header && header.startsWith('Bearer ')) {
+    const token = header.slice('Bearer '.length).trim();
+    if (token) return token;
   }
-  const token = header.slice('Bearer '.length).trim();
-  if (!token) {
-    throw new ApiError(401, 'Missing Bearer authorization token.');
+  const cookieToken = req.cookies.get(ACCESS_COOKIE_NAME)?.value?.trim();
+  if (cookieToken) {
+    return cookieToken;
   }
-  return token;
+  throw new ApiError(401, 'Missing authorization token.');
+}
+
+export function extractRefreshToken(req: NextRequest, bodyToken?: string): string {
+  const cookieToken = req.cookies.get(REFRESH_COOKIE_NAME)?.value?.trim();
+  if (cookieToken) return cookieToken;
+  const trimmedBody = bodyToken?.trim();
+  if (trimmedBody) return trimmedBody;
+  throw new ApiError(401, 'Missing refresh token.');
 }
 
 export function assertRole(user: Pick<AuthenticatedUser, 'role'>, allowedRoles?: readonly Role[]) {

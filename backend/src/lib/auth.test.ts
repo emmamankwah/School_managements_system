@@ -1,11 +1,18 @@
 import { Role } from '@prisma/client';
+import { NextRequest, NextResponse } from 'next/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  ACCESS_COOKIE_NAME,
   assertRole,
+  clearAuthCookies,
+  extractBearerToken,
+  extractRefreshToken,
   generatePasswordResetToken,
   hashPasswordResetToken,
   hashRefreshToken,
   issueTokenPair,
+  REFRESH_COOKIE_NAME,
+  setAuthCookies,
   verifyAccessToken,
   verifyPasswordResetTokenHash,
   verifyRefreshToken,
@@ -97,5 +104,37 @@ describe('auth JWT, refresh hashing, rate limiting & RBAC helpers', () => {
     expect(verifyPasswordResetTokenHash(token2, hash1)).toBe(false);
     // Domain separation from refresh token hashes
     expect(hash1).not.toBe(hashRefreshToken(token1));
+  });
+
+  it('sets and clears HttpOnly auth cookies and extracts tokens from cookies or headers', async () => {
+    const tokens = await issueTokenPair(claims);
+    const res = NextResponse.json({ ok: true });
+    setAuthCookies(res, tokens);
+
+    const accessCookie = res.cookies.get(ACCESS_COOKIE_NAME);
+    const refreshCookie = res.cookies.get(REFRESH_COOKIE_NAME);
+    expect(accessCookie?.value).toBe(tokens.accessToken);
+    expect(accessCookie?.httpOnly).toBe(true);
+    expect(accessCookie?.sameSite).toBe('lax');
+    expect(refreshCookie?.value).toBe(tokens.refreshToken);
+    expect(refreshCookie?.httpOnly).toBe(true);
+    expect(refreshCookie?.path).toBe('/api/v1/auth');
+
+    const cookieReq = new NextRequest('http://localhost:4000/api/v1/auth/me', {
+      headers: {
+        cookie: `${ACCESS_COOKIE_NAME}=${tokens.accessToken}; ${REFRESH_COOKIE_NAME}=${tokens.refreshToken}`,
+      },
+    });
+    expect(extractBearerToken(cookieReq)).toBe(tokens.accessToken);
+    expect(extractRefreshToken(cookieReq)).toBe(tokens.refreshToken);
+
+    const headerReq = new NextRequest('http://localhost:4000/api/v1/auth/me', {
+      headers: { authorization: `Bearer ${tokens.accessToken}` },
+    });
+    expect(extractBearerToken(headerReq)).toBe(tokens.accessToken);
+
+    clearAuthCookies(res);
+    expect(res.cookies.get(ACCESS_COOKIE_NAME)?.maxAge).toBe(0);
+    expect(res.cookies.get(REFRESH_COOKIE_NAME)?.maxAge).toBe(0);
   });
 });

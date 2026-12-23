@@ -18,6 +18,7 @@ import {
   backendRoleToUiRole,
   fetchCurrentUser,
   getStoredSession,
+  isStrictAuthRequired,
   loginWithBackend,
   logoutFromBackend,
   registerSchoolWithBackend,
@@ -51,6 +52,7 @@ interface AppContextValue {
   role: Role;
   setRole: (role: Role) => void;
   authUser: AuthUserSummary | null;
+  authHydrating: boolean;
   signIn: (credentials: LoginCredentials) => Promise<string | null>;
   registerSchool: (input: RegisterSchoolInput) => Promise<string | null>;
   signOut: () => Promise<void>;
@@ -73,9 +75,11 @@ function useAppContext(): AppContextValue {
 
 function RootLayout() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { data: db } = useSchoolDbQuery();
   const initialSession = getStoredSession();
   const [authUser, setAuthUser] = useState<AuthUserSummary | null>(initialSession?.user ?? null);
+  const [authHydrating, setAuthHydrating] = useState<boolean>(Boolean(initialSession));
   const [role, setRole] = useState<Role>(
     initialSession ? backendRoleToUiRole(initialSession.user.role) : 'Headmaster',
   );
@@ -121,29 +125,38 @@ function RootLayout() {
     [showToast],
   );
 
-  // Subscribe to expired/revoked backend sessions so UI never shows stale Live API state
+  // Subscribe to expired/revoked backend sessions so UI redirects cleanly to Login
   useEffect(() => {
     return subscribeAuthExpired(() => {
       setAuthUser(null);
+      setAuthHydrating(false);
       void queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
       showToast('Your session expired. Please sign in again.', 'warning');
+      void navigate({ to: '/login', replace: true });
     });
-  }, [queryClient, showToast]);
+  }, [queryClient, showToast, navigate]);
 
-  // Verify existing JWT session against backend on mount and refresh live data
+  // Verify existing cookie/JWT session against backend on mount and refresh live data
   useEffect(() => {
-    if (!getStoredSession()) return;
+    if (!getStoredSession()) {
+      setAuthHydrating(false);
+      return;
+    }
     let active = true;
-    void fetchCurrentUser().then((user) => {
-      if (!active) return;
-      if (user) {
-        setAuthUser(user);
-        setRole(backendRoleToUiRole(user.role));
-        void queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
-      } else {
-        setAuthUser(null);
-      }
-    });
+    void fetchCurrentUser()
+      .then((user) => {
+        if (!active) return;
+        if (user) {
+          setAuthUser(user);
+          setRole(backendRoleToUiRole(user.role));
+          void queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
+        } else {
+          setAuthUser(null);
+        }
+      })
+      .finally(() => {
+        if (active) setAuthHydrating(false);
+      });
     return () => {
       active = false;
     };
@@ -164,8 +177,8 @@ function RootLayout() {
         showToast(`Signed in as ${session.user.fullName} (Live API)`, 'success');
         return null;
       } catch (err) {
-        if (err instanceof ApiRequestError && err.isNetworkError) {
-          // Graceful offline demo fallback when backend server is not running
+        if (err instanceof ApiRequestError && err.isNetworkError && !isStrictAuthRequired()) {
+          // Graceful offline demo fallback when backend server is not running (disabled in strict auth mode)
           setAuthUser(null);
           setRole(credentials.role);
           showToast('Backend API unreachable — entered offline demo mode.', 'warning');
@@ -254,6 +267,7 @@ function RootLayout() {
         role,
         setRole,
         authUser,
+        authHydrating,
         signIn,
         registerSchool,
         signOut,
@@ -383,6 +397,7 @@ function PortalLayoutRoute() {
     role,
     setRole,
     authUser,
+    authHydrating,
     signOut,
     hasUnsavedSettings,
     bypassNextUnsavedBlock,
@@ -410,10 +425,11 @@ function PortalLayoutRoute() {
 
   const handleRoleChange = useCallback(
     (nextRole: Role) => {
+      if (authUser || isStrictAuthRequired()) return;
       setRole(nextRole);
       void navigate({ to: '/portal' });
     },
-    [setRole, navigate],
+    [authUser, setRole, navigate],
   );
 
   const handleHome = useCallback(() => {
@@ -427,6 +443,11 @@ function PortalLayoutRoute() {
       void navigate({ to: '/login' });
     });
   }, [signOut, bypassNextUnsavedBlock, navigate]);
+
+  // Enforce authentication on all /portal/* routes when VITE_REQUIRE_AUTH=true
+  if (isStrictAuthRequired() && !authHydrating && !authUser) {
+    return <Navigate to="/login" replace />;
+  }
 
   return (
     <PortalShell

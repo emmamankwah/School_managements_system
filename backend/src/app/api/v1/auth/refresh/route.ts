@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
+  clearAuthCookies,
+  extractRefreshToken,
   hashRefreshToken,
   issueTokenPair,
   NO_STORE_HEADERS,
+  setAuthCookies,
   verifyRefreshToken,
   verifyRefreshTokenHash,
 } from '@/lib/auth';
-import { ApiError, handleRoute, parseJsonBody } from '@/lib/http';
+import { ApiError, handleRoute } from '@/lib/http';
 import { prisma } from '@/lib/prisma';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { refreshSchema } from '@/lib/validators';
@@ -18,7 +21,16 @@ export async function POST(req: NextRequest) {
   return handleRoute(async () => {
     checkRateLimit(`refresh:${getClientIp(req)}`, MAX_REFRESH_ATTEMPTS, REFRESH_WINDOW_MS);
 
-    const { refreshToken } = await parseJsonBody(req, refreshSchema);
+    let bodyToken: string | undefined;
+    try {
+      const raw = await req.json();
+      const parsed = refreshSchema.parse(raw);
+      bodyToken = parsed.refreshToken;
+    } catch {
+      // Allow cookie-only refresh requests with empty body
+    }
+
+    const refreshToken = extractRefreshToken(req, bodyToken);
     const claims = await verifyRefreshToken(refreshToken);
 
     const user = await prisma.user.findUnique({
@@ -27,7 +39,12 @@ export async function POST(req: NextRequest) {
     });
 
     if (!user || !user.isActive || user.schoolId !== claims.schoolId || !user.refreshTokenHash) {
-      throw new ApiError(401, 'Session has been revoked.');
+      const res = NextResponse.json(
+        { error: 'Session has been revoked.' },
+        { status: 401, headers: NO_STORE_HEADERS },
+      );
+      clearAuthCookies(res);
+      return res;
     }
 
     const matches = verifyRefreshTokenHash(refreshToken, user.refreshTokenHash);
@@ -37,7 +54,12 @@ export async function POST(req: NextRequest) {
         where: { id: user.id },
         data: { refreshTokenHash: null },
       });
-      throw new ApiError(401, 'Refresh token reuse detected. Please sign in again.');
+      const res = NextResponse.json(
+        { error: 'Refresh token reuse detected. Please sign in again.' },
+        { status: 401, headers: NO_STORE_HEADERS },
+      );
+      clearAuthCookies(res);
+      return res;
     }
 
     const tokens = await issueTokenPair({
@@ -55,6 +77,8 @@ export async function POST(req: NextRequest) {
       data: { refreshTokenHash: nextHash },
     });
 
-    return NextResponse.json(tokens, { headers: NO_STORE_HEADERS });
+    const res = NextResponse.json(tokens, { headers: NO_STORE_HEADERS });
+    setAuthCookies(res, tokens);
+    return res;
   });
 }

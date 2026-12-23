@@ -7,6 +7,12 @@ export const API_BASE_URL = (
 
 export const AUTH_SESSION_KEY = 'edupulse-auth-session-v1';
 
+export function isStrictAuthRequired(): boolean {
+  const raw = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
+    ?.VITE_REQUIRE_AUTH;
+  return String(raw || '').trim().toLowerCase() === 'true';
+}
+
 export type BackendRole = 'HEADMASTER' | 'TEACHER' | 'STUDENT' | 'PARENT' | 'BURSAR';
 
 export interface AuthUserSummary {
@@ -25,6 +31,10 @@ export interface AuthSession {
   refreshToken: string;
   user: AuthUserSummary;
 }
+
+// Keep JWTs strictly in module memory; browser persistence uses HttpOnly cookies on the backend
+let inMemoryAccessToken: string | null = null;
+let inMemoryRefreshToken: string | null = null;
 
 export class ApiRequestError extends Error {
   constructor(
@@ -74,24 +84,41 @@ export function getStoredSession(): AuthSession | null {
     if (typeof window === 'undefined' || !window.localStorage) return null;
     const raw = window.localStorage.getItem(AUTH_SESSION_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<AuthSession>;
-    if (!parsed?.accessToken || !parsed?.refreshToken || !parsed?.user?.id) {
+    const parsed = JSON.parse(raw) as { user?: AuthUserSummary };
+    if (!parsed?.user?.id) {
       return null;
     }
-    return parsed as AuthSession;
+    return {
+      accessToken: inMemoryAccessToken ?? '',
+      refreshToken: inMemoryRefreshToken ?? '',
+      user: parsed.user,
+    };
   } catch {
     return null;
   }
 }
 
 export function setStoredSession(session: AuthSession | null): void {
+  if (!session) {
+    inMemoryAccessToken = null;
+    inMemoryRefreshToken = null;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem(AUTH_SESSION_KEY);
+      }
+    } catch {
+      // Ignore storage quota / privacy restrictions
+    }
+    return;
+  }
+
+  inMemoryAccessToken = session.accessToken || inMemoryAccessToken;
+  inMemoryRefreshToken = session.refreshToken || inMemoryRefreshToken;
+
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
-    if (!session) {
-      window.localStorage.removeItem(AUTH_SESSION_KEY);
-      return;
-    }
-    window.localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+    // Only store non-sensitive user profile hint in localStorage; never persist raw JWTs
+    window.localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({ user: session.user }));
   } catch {
     // Ignore storage quota / privacy restrictions
   }
@@ -118,10 +145,14 @@ async function refreshAccessToken(session: AuthSession): Promise<AuthSession | n
 
   refreshPromise = (async () => {
     try {
+      const body = session.refreshToken
+        ? JSON.stringify({ refreshToken: session.refreshToken })
+        : JSON.stringify({});
       const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: session.refreshToken }),
+        body,
       });
       if (!response.ok) {
         setStoredSession(null);
@@ -166,7 +197,8 @@ export async function apiFetch<T>(
   try {
     response = await fetch(url, {
       ...rest,
-      headers: buildHeaders(session?.accessToken),
+      credentials: 'include',
+      headers: buildHeaders(session?.accessToken || undefined),
     });
   } catch (err) {
     throw new ApiRequestError(
@@ -176,13 +208,14 @@ export async function apiFetch<T>(
     );
   }
 
-  // Attempt one automatic token refresh on 401 when we have a refresh token
+  // Attempt one automatic token refresh on 401 when we have an active session (cookie or memory)
   if (response.status === 401 && session && !skipAuth) {
     const refreshed = await refreshAccessToken(session);
     if (refreshed) {
       response = await fetch(url, {
         ...rest,
-        headers: buildHeaders(refreshed.accessToken),
+        credentials: 'include',
+        headers: buildHeaders(refreshed.accessToken || undefined),
       });
     }
   }

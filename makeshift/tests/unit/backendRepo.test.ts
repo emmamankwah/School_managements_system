@@ -66,6 +66,7 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    setStoredSession(null);
     memoryStorage.clear();
   });
 
@@ -90,8 +91,9 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
       },
     };
 
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input);
+      expect(init?.credentials).toBe('include');
       if (url.endsWith('/auth/login')) return jsonResponse(mockSession);
       if (url.endsWith('/auth/logout')) return jsonResponse({ ok: true });
       return jsonResponse({}, 404);
@@ -105,7 +107,11 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
 
     expect(session.user.fullName).toBe('Dr. Ama Ofori');
     expect(getStoredSession()?.accessToken).toBe('access-1');
-    expect(window.localStorage.getItem(AUTH_SESSION_KEY)).toContain('access-1');
+    // Security: raw JWTs must never be persisted into localStorage (only non-sensitive user hint)
+    const persisted = window.localStorage.getItem(AUTH_SESSION_KEY) || '';
+    expect(persisted).toContain('headmaster@adom.edupulse.gh');
+    expect(persisted).not.toContain('access-1');
+    expect(persisted).not.toContain('refresh-1');
 
     await logoutFromBackend();
     expect(getStoredSession()).toBeNull();

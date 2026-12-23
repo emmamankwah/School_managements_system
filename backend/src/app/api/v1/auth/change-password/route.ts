@@ -1,6 +1,6 @@
 import * as bcrypt from 'bcryptjs';
 import { NextRequest, NextResponse } from 'next/server';
-import { hashRefreshToken, issueTokenPair, NO_STORE_HEADERS, requireAuth } from '@/lib/auth';
+import { hashRefreshToken, issueTokenPair, NO_STORE_HEADERS, requireAuth, setAuthCookies } from '@/lib/auth';
 import { ApiError, handleRoute, parseJsonBody } from '@/lib/http';
 import { prisma } from '@/lib/prisma';
 import { changePasswordSchema } from '@/lib/validators';
@@ -45,6 +45,8 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ ok: true, ...tokens }, { headers: NO_STORE_HEADERS });
+    const res = NextResponse.json({ ok: true, ...tokens }, { headers: NO_STORE_HEADERS });
+    setAuthCookies(res, tokens);
+    return res;
   });
 }

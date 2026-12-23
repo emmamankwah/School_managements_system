@@ -1,6 +1,6 @@
 import * as bcrypt from 'bcryptjs';
 import { NextRequest, NextResponse } from 'next/server';
-import { hashRefreshToken, issueTokenPair, NO_STORE_HEADERS } from '@/lib/auth';
+import { hashRefreshToken, issueTokenPair, NO_STORE_HEADERS, setAuthCookies } from '@/lib/auth';
 import { ApiError, handleRoute, parseJsonBody } from '@/lib/http';
 import { prisma } from '@/lib/prisma';
 import { checkRateLimit, clearRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
       data: { refreshTokenHash, lastLoginAt: new Date() },
     });
 
-    return NextResponse.json(
+    const res = NextResponse.json(
       {
         ...tokens,
         user: {
@@ -71,5 +71,7 @@ export async function POST(req: NextRequest) {
       },
       { headers: NO_STORE_HEADERS },
     );
+    setAuthCookies(res, tokens);
+    return res;
   });
 }
