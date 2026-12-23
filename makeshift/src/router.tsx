@@ -23,6 +23,7 @@ import {
   logoutFromBackend,
   registerSchoolWithBackend,
   subscribeAuthExpired,
+  type AuthSession,
   type AuthUserSummary,
   type RegisterSchoolInput,
 } from './apiClient';
@@ -30,6 +31,8 @@ import { DEFAULT_SETTINGS, NAV_BY_ROLE, PAGE_TO_SLUG, SLUG_TO_PAGE } from './dat
 import { DB_QUERY_KEY, useSchoolDbQuery, type StorageErrorHandler } from './queries';
 import LandingPage from './components/LandingPage';
 import LoginPage, { type LoginCredentials } from './components/LoginPage';
+import OtpRequestPage, { type OtpFlowDraft } from './components/OtpRequestPage';
+import OtpVerifyPage from './components/OtpVerifyPage';
 import PortalShell from './components/PortalShell';
 import DashboardView from './components/DashboardView';
 import RecordsView from './components/RecordsView';
@@ -54,8 +57,11 @@ interface AppContextValue {
   authUser: AuthUserSummary | null;
   authHydrating: boolean;
   signIn: (credentials: LoginCredentials) => Promise<string | null>;
+  completeOtpSignIn: (session: AuthSession) => Promise<void>;
   registerSchool: (input: RegisterSchoolInput) => Promise<string | null>;
   signOut: () => Promise<void>;
+  otpDraft: OtpFlowDraft | null;
+  setOtpDraft: (draft: OtpFlowDraft | null) => void;
   hasUnsavedSettings: boolean;
   setHasUnsavedSettings: (dirty: boolean) => void;
   bypassNextUnsavedBlock: () => void;
@@ -84,6 +90,7 @@ function RootLayout() {
     initialSession ? backendRoleToUiRole(initialSession.user.role) : 'Headmaster',
   );
   const [hasUnsavedSettings, setHasUnsavedSettings] = useState(false);
+  const [otpDraft, setOtpDraft] = useState<OtpFlowDraft | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const toastTimerRef = useRef<number | null>(null);
@@ -207,6 +214,18 @@ function RootLayout() {
     [queryClient, showToast],
   );
 
+  const completeOtpSignIn = useCallback(
+    async (session: AuthSession) => {
+      const uiRole = backendRoleToUiRole(session.user.role);
+      setAuthUser(session.user);
+      setRole(uiRole);
+      setOtpDraft(null);
+      await queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
+      showToast(`Signed in via Email OTP as ${session.user.fullName}`, 'success');
+    },
+    [queryClient, showToast],
+  );
+
   const signOut = useCallback(async () => {
     await logoutFromBackend();
     setAuthUser(null);
@@ -269,8 +288,11 @@ function RootLayout() {
         authUser,
         authHydrating,
         signIn,
+        completeOtpSignIn,
         registerSchool,
         signOut,
+        otpDraft,
+        setOtpDraft,
         hasUnsavedSettings,
         setHasUnsavedSettings,
         bypassNextUnsavedBlock,
@@ -323,8 +345,16 @@ function LandingRoute() {
 }
 
 function LoginRoute() {
-  const { db, settings, role, setRole, signIn, registerSchool, bypassNextUnsavedBlock } =
-    useAppContext();
+  const {
+    db,
+    settings,
+    role,
+    setRole,
+    signIn,
+    registerSchool,
+    setOtpDraft,
+    bypassNextUnsavedBlock,
+  } = useAppContext();
   const navigate = useNavigate();
 
   const enterPortal = useCallback(
@@ -363,6 +393,21 @@ function LoginRoute() {
     [registerSchool, bypassNextUnsavedBlock, navigate],
   );
 
+  const handleOpenOtp = useCallback(
+    (purpose: 'LOGIN' | 'PASSWORD_RESET' = 'LOGIN') => {
+      setOtpDraft({
+        institutionCode: settings?.profile?.institutionCode || '',
+        email: '',
+        purpose,
+        delivery: 'smtp',
+        resendAfterSec: 0,
+      });
+      void navigate({ to: '/otp' });
+      window.scrollTo(0, 0);
+    },
+    [setOtpDraft, settings?.profile?.institutionCode, navigate],
+  );
+
   return (
     <LoginPage
       role={role}
@@ -370,12 +415,107 @@ function LoginRoute() {
       enter={enterPortal}
       onSignIn={handleSignIn}
       onRegisterSchool={handleRegisterSchool}
+      onOpenOtp={handleOpenOtp}
       back={() => {
         void navigate({ to: '/' });
         window.scrollTo(0, 0);
       }}
       db={db}
       settings={settings}
+    />
+  );
+}
+
+function OtpRequestRoute() {
+  const { settings, role, setRole, otpDraft, setOtpDraft, showToast } = useAppContext();
+  const navigate = useNavigate();
+
+  const handleOtpRequested = useCallback(
+    (draft: OtpFlowDraft) => {
+      setOtpDraft(draft);
+      if (draft.message) {
+        showToast(
+          draft.delivery === 'smtp'
+            ? 'Verification code sent via Google SMTP.'
+            : 'Verification code generated (dev mode).',
+          'success',
+        );
+      }
+      void navigate({ to: '/otp/verify' });
+      window.scrollTo(0, 0);
+    },
+    [setOtpDraft, showToast, navigate],
+  );
+
+  return (
+    <OtpRequestPage
+      role={role}
+      setRole={setRole}
+      settings={settings}
+      initialDraft={otpDraft}
+      onOtpRequested={handleOtpRequested}
+      onBackHome={() => {
+        void navigate({ to: '/' });
+        window.scrollTo(0, 0);
+      }}
+      onBackToLogin={() => {
+        void navigate({ to: '/login' });
+        window.scrollTo(0, 0);
+      }}
+    />
+  );
+}
+
+function OtpVerifyRoute() {
+  const {
+    settings,
+    otpDraft,
+    setOtpDraft,
+    completeOtpSignIn,
+    bypassNextUnsavedBlock,
+    showToast,
+  } = useAppContext();
+  const navigate = useNavigate();
+
+  const handleSignedIn = useCallback(
+    async (session: AuthSession) => {
+      await completeOtpSignIn(session);
+      bypassNextUnsavedBlock();
+      void navigate({ to: '/portal' });
+      window.scrollTo(0, 0);
+    },
+    [completeOtpSignIn, bypassNextUnsavedBlock, navigate],
+  );
+
+  const handlePasswordResetComplete = useCallback(
+    (message: string) => {
+      setOtpDraft(null);
+      showToast(message || 'Password updated. Sign in with your new password.', 'success');
+      void navigate({ to: '/login' });
+      window.scrollTo(0, 0);
+    },
+    [setOtpDraft, showToast, navigate],
+  );
+
+  return (
+    <OtpVerifyPage
+      settings={settings}
+      draft={otpDraft}
+      onUpdateDraft={setOtpDraft}
+      onSignedIn={handleSignedIn}
+      onPasswordResetComplete={handlePasswordResetComplete}
+      onChangeEmail={() => {
+        void navigate({ to: '/otp' });
+        window.scrollTo(0, 0);
+      }}
+      onBackHome={() => {
+        void navigate({ to: '/' });
+        window.scrollTo(0, 0);
+      }}
+      onBackToLogin={() => {
+        void navigate({ to: '/login' });
+        window.scrollTo(0, 0);
+      }}
     />
   );
 }
@@ -589,6 +729,18 @@ const loginRoute = createRoute({
   component: LoginRoute,
 });
 
+const otpRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/otp',
+  component: OtpRequestRoute,
+});
+
+const otpVerifyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/otp/verify',
+  component: OtpVerifyRoute,
+});
+
 const portalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/portal',
@@ -610,6 +762,8 @@ const portalSectionRoute = createRoute({
 export const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
+  otpRoute,
+  otpVerifyRoute,
   portalRoute.addChildren([portalIndexRoute, portalSectionRoute]),
 ]);
 

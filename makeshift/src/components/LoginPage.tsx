@@ -29,6 +29,7 @@ export interface LoginPageProps {
   enter: (role?: Role) => void;
   onSignIn?: (credentials: LoginCredentials) => Promise<string | null>;
   onRegisterSchool?: (input: RegisterSchoolInput) => Promise<string | null>;
+  onOpenOtp?: (purpose?: 'LOGIN' | 'PASSWORD_RESET') => void;
   back: () => void;
   db: EduPulseDb;
   settings?: SchoolSettings;
@@ -42,6 +43,7 @@ export default function LoginPage({
   enter,
   onSignIn,
   onRegisterSchool,
+  onOpenOtp,
   back,
   db,
   settings,
@@ -380,6 +382,18 @@ export default function LoginPage({
                 <button type="submit" className="lp-btn primary" disabled={submitting}>
                   {submitting ? 'Signing in…' : `Enter ${role} portal`}
                 </button>
+                {onOpenOtp && (
+                  <>
+                    <div className="auth-divider">or passwordless</div>
+                    <button
+                      type="button"
+                      className="lp-btn secondary"
+                      onClick={() => onOpenOtp('LOGIN')}
+                    >
+                      Sign in with Email OTP (6-digit code)
+                    </button>
+                  </>
+                )}
               </form>
             </>
           )}
@@ -538,6 +552,15 @@ export default function LoginPage({
                   >
                     I already have a reset token →
                   </button>
+                  {onOpenOtp && (
+                    <button
+                      type="button"
+                      className="auth-inline-link"
+                      onClick={() => onOpenOtp('PASSWORD_RESET')}
+                    >
+                      Reset via Email OTP
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="auth-inline-link"

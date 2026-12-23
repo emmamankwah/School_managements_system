@@ -301,6 +301,72 @@ export async function resetPasswordWithToken(input: {
   });
 }
 
+export type OtpPurpose = 'LOGIN' | 'EMAIL_VERIFICATION' | 'PASSWORD_RESET';
+
+export interface RequestOtpResponse {
+  ok: boolean;
+  purpose: OtpPurpose;
+  message: string;
+  delivery: 'smtp' | 'dev-fallback';
+  expiresAt?: string;
+  resendAfterSec: number;
+  devOtpCode?: string;
+}
+
+export interface VerifyOtpResponse {
+  ok: boolean;
+  purpose: OtpPurpose;
+  accessToken?: string;
+  refreshToken?: string;
+  user?: AuthUserSummary;
+  resetToken?: string;
+  expiresAt?: string;
+  message?: string;
+}
+
+export async function requestEmailOtp(input: {
+  institutionCode: string;
+  email: string;
+  purpose?: OtpPurpose;
+}): Promise<RequestOtpResponse> {
+  return apiFetch<RequestOtpResponse>('/auth/otp/request', {
+    method: 'POST',
+    skipAuth: true,
+    body: JSON.stringify({
+      institutionCode: input.institutionCode,
+      email: input.email,
+      purpose: input.purpose ?? 'LOGIN',
+    }),
+  });
+}
+
+export async function verifyEmailOtp(input: {
+  institutionCode: string;
+  email: string;
+  code: string;
+  purpose?: OtpPurpose;
+}): Promise<VerifyOtpResponse> {
+  const data = await apiFetch<VerifyOtpResponse>('/auth/otp/verify', {
+    method: 'POST',
+    skipAuth: true,
+    body: JSON.stringify({
+      institutionCode: input.institutionCode,
+      email: input.email,
+      code: input.code,
+      purpose: input.purpose ?? 'LOGIN',
+    }),
+  });
+
+  if (data.user && data.accessToken && data.refreshToken) {
+    setStoredSession({
+      accessToken: data.accessToken,
+      refreshToken: data.refreshToken,
+      user: data.user,
+    });
+  }
+  return data;
+}
+
 export async function changePasswordWithBackend(input: {
   currentPassword: string;
   newPassword: string;

@@ -11,11 +11,13 @@ import {
   loginWithBackend,
   logoutFromBackend,
   registerSchoolWithBackend,
+  requestEmailOtp,
   requestPasswordReset,
   resetPasswordWithToken,
   setStoredSession,
   subscribeAuthExpired,
   updateManagedUser,
+  verifyEmailOtp,
   type AuthSession,
 } from '../../src/apiClient';
 import { loadDbFromBackend, saveRecordToBackend, saveSettingsToBackend } from '../../src/backendRepo';
@@ -487,5 +489,80 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
     expect(res.ok).toBe(true);
     expect(getStoredSession()?.accessToken).toBe('rotated-access-pw');
     expect(getStoredSession()?.refreshToken).toBe('rotated-refresh-pw');
+  });
+
+  it('requests and verifies email OTP for both LOGIN and PASSWORD_RESET flows', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      expect(init?.credentials).toBe('include');
+      if (url.endsWith('/auth/otp/request')) {
+        const body = JSON.parse(String(init?.body || '{}'));
+        return jsonResponse({
+          ok: true,
+          purpose: body.purpose,
+          message: 'Verification code sent.',
+          delivery: 'smtp',
+          expiresAt: '2026-12-23T02:10:00.000Z',
+          resendAfterSec: 30,
+        });
+      }
+      if (url.endsWith('/auth/otp/verify')) {
+        const body = JSON.parse(String(init?.body || '{}'));
+        if (body.purpose === 'PASSWORD_RESET') {
+          return jsonResponse({
+            ok: true,
+            purpose: 'PASSWORD_RESET',
+            resetToken: 'r'.repeat(64),
+            message: 'Code verified.',
+          });
+        }
+        return jsonResponse({
+          ok: true,
+          purpose: 'LOGIN',
+          accessToken: 'otp-access-1',
+          refreshToken: 'otp-refresh-1',
+          user: {
+            id: 'u-otp',
+            email: 'headmaster@adom.edupulse.gh',
+            fullName: 'Dr. Ama Ofori',
+            role: 'HEADMASTER',
+            schoolId: 's-1',
+            institutionCode: 'adom.edupulse.gh',
+            schoolName: 'Adom Academy',
+          },
+        });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const reqRes = await requestEmailOtp({
+      institutionCode: 'adom.edupulse.gh',
+      email: 'headmaster@adom.edupulse.gh',
+      purpose: 'LOGIN',
+    });
+    expect(reqRes.ok).toBe(true);
+    expect(reqRes.delivery).toBe('smtp');
+
+    const verifyLogin = await verifyEmailOtp({
+      institutionCode: 'adom.edupulse.gh',
+      email: 'headmaster@adom.edupulse.gh',
+      code: '482910',
+      purpose: 'LOGIN',
+    });
+    expect(verifyLogin.user?.email).toBe('headmaster@adom.edupulse.gh');
+    expect(getStoredSession()?.accessToken).toBe('otp-access-1');
+    // Raw JWTs must never be stored in localStorage
+    const persisted = window.localStorage.getItem(AUTH_SESSION_KEY) || '';
+    expect(persisted).not.toContain('otp-access-1');
+    expect(persisted).not.toContain('otp-refresh-1');
+
+    const verifyReset = await verifyEmailOtp({
+      institutionCode: 'adom.edupulse.gh',
+      email: 'headmaster@adom.edupulse.gh',
+      code: '123456',
+      purpose: 'PASSWORD_RESET',
+    });
+    expect(verifyReset.resetToken).toHaveLength(64);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
