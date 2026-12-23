@@ -20,8 +20,10 @@ import {
   getStoredSession,
   loginWithBackend,
   logoutFromBackend,
+  registerSchoolWithBackend,
   subscribeAuthExpired,
   type AuthUserSummary,
+  type RegisterSchoolInput,
 } from './apiClient';
 import { DEFAULT_SETTINGS, NAV_BY_ROLE, PAGE_TO_SLUG, SLUG_TO_PAGE } from './data';
 import { DB_QUERY_KEY, useSchoolDbQuery, type StorageErrorHandler } from './queries';
@@ -32,6 +34,7 @@ import DashboardView from './components/DashboardView';
 import RecordsView from './components/RecordsView';
 import ReportsPage from './components/ReportsPage';
 import SettingsPage from './components/SettingsPage';
+import UsersPage from './components/UsersPage';
 import { ConfirmModal, Toast } from './components/UiPrimitives';
 import type {
   EduPulseDb,
@@ -49,6 +52,7 @@ interface AppContextValue {
   setRole: (role: Role) => void;
   authUser: AuthUserSummary | null;
   signIn: (credentials: LoginCredentials) => Promise<string | null>;
+  registerSchool: (input: RegisterSchoolInput) => Promise<string | null>;
   signOut: () => Promise<void>;
   hasUnsavedSettings: boolean;
   setHasUnsavedSettings: (dirty: boolean) => void;
@@ -173,6 +177,23 @@ function RootLayout() {
     [queryClient, showToast],
   );
 
+  const registerSchool = useCallback(
+    async (input: RegisterSchoolInput): Promise<string | null> => {
+      try {
+        const session = await registerSchoolWithBackend(input);
+        const uiRole = backendRoleToUiRole(session.user.role);
+        setAuthUser(session.user);
+        setRole(uiRole);
+        await queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
+        showToast(`Welcome to ${session.user.schoolName}! Workspace ready.`, 'success');
+        return null;
+      } catch (err) {
+        return err instanceof Error ? err.message : 'Unable to register school.';
+      }
+    },
+    [queryClient, showToast],
+  );
+
   const signOut = useCallback(async () => {
     await logoutFromBackend();
     setAuthUser(null);
@@ -234,6 +255,7 @@ function RootLayout() {
         setRole,
         authUser,
         signIn,
+        registerSchool,
         signOut,
         hasUnsavedSettings,
         setHasUnsavedSettings,
@@ -287,7 +309,8 @@ function LandingRoute() {
 }
 
 function LoginRoute() {
-  const { db, settings, role, setRole, signIn, bypassNextUnsavedBlock } = useAppContext();
+  const { db, settings, role, setRole, signIn, registerSchool, bypassNextUnsavedBlock } =
+    useAppContext();
   const navigate = useNavigate();
 
   const enterPortal = useCallback(
@@ -313,12 +336,26 @@ function LoginRoute() {
     [signIn, bypassNextUnsavedBlock, navigate],
   );
 
+  const handleRegisterSchool = useCallback(
+    async (input: RegisterSchoolInput) => {
+      const error = await registerSchool(input);
+      if (!error) {
+        bypassNextUnsavedBlock();
+        void navigate({ to: '/portal' });
+        window.scrollTo(0, 0);
+      }
+      return error;
+    },
+    [registerSchool, bypassNextUnsavedBlock, navigate],
+  );
+
   return (
     <LoginPage
       role={role}
       setRole={setRole}
       enter={enterPortal}
       onSignIn={handleSignIn}
+      onRegisterSchool={handleRegisterSchool}
       back={() => {
         void navigate({ to: '/' });
         window.scrollTo(0, 0);
@@ -436,6 +473,7 @@ function PortalSectionRoute() {
     db,
     settings,
     role,
+    authUser,
     showToast,
     onStorageError,
     setHasUnsavedSettings,
@@ -460,6 +498,17 @@ function PortalSectionRoute() {
         settings={settings}
         showToast={showToast}
         onStorageError={onStorageError}
+        onBackToOverview={backToOverview}
+      />
+    );
+  }
+
+  if (page === 'Users') {
+    return (
+      <UsersPage
+        role={role}
+        authUser={authUser}
+        showToast={showToast}
         onBackToOverview={backToOverview}
       />
     );

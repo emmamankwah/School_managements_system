@@ -2,12 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTH_SESSION_KEY,
   backendRoleToUiRole,
+  createManagedUser,
+  deleteManagedUser,
   fetchCurrentUser,
+  fetchManagedUsers,
   getStoredSession,
   loginWithBackend,
   logoutFromBackend,
+  registerSchoolWithBackend,
   setStoredSession,
   subscribeAuthExpired,
+  updateManagedUser,
   type AuthSession,
 } from '../../src/apiClient';
 import { loadDbFromBackend, saveRecordToBackend, saveSettingsToBackend } from '../../src/backendRepo';
@@ -302,5 +307,110 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
     expect(getStoredSession()).toBeNull();
     expect(expiredSpy).toHaveBeenCalledTimes(1);
     unsub();
+  });
+
+  it('registers a new school and performs Headmaster user CRUD via /users', async () => {
+    const mockRegSession: AuthSession = {
+      accessToken: 'reg-access',
+      refreshToken: 'reg-refresh',
+      user: {
+        id: 'u-head',
+        email: 'head@ridgeway.gh',
+        fullName: 'Dr. Kojo Mensah',
+        role: 'HEADMASTER',
+        schoolId: 's-ridgeway',
+        institutionCode: 'ridgeway.edupulse.gh',
+        schoolName: 'Ridgeway Academy',
+      },
+    };
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method || 'GET';
+      if (url.endsWith('/auth/register-school') && method === 'POST') {
+        return jsonResponse(mockRegSession, 201);
+      }
+      if (url.includes('/users') && method === 'GET') {
+        return jsonResponse({
+          data: [
+            {
+              id: 'u-head',
+              schoolId: 's-ridgeway',
+              email: 'head@ridgeway.gh',
+              fullName: 'Dr. Kojo Mensah',
+              phone: '024 555 0100',
+              role: 'HEADMASTER',
+              isActive: true,
+              lastLoginAt: null,
+              createdAt: '2026-12-23T00:00:00.000Z',
+            },
+          ],
+          meta: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
+        });
+      }
+      if (url.endsWith('/users') && method === 'POST') {
+        return jsonResponse(
+          {
+            id: 'u-bursar',
+            schoolId: 's-ridgeway',
+            email: 'bursar@ridgeway.gh',
+            fullName: 'Efua Mensah',
+            phone: null,
+            role: 'BURSAR',
+            isActive: true,
+            lastLoginAt: null,
+            createdAt: '2026-12-23T00:00:00.000Z',
+          },
+          201,
+        );
+      }
+      if (url.endsWith('/users/u-bursar') && method === 'PATCH') {
+        return jsonResponse({
+          id: 'u-bursar',
+          schoolId: 's-ridgeway',
+          email: 'bursar@ridgeway.gh',
+          fullName: 'Efua Mensah',
+          phone: null,
+          role: 'BURSAR',
+          isActive: false,
+          lastLoginAt: null,
+          createdAt: '2026-12-23T00:00:00.000Z',
+        });
+      }
+      if (url.endsWith('/users/u-bursar') && method === 'DELETE') {
+        return jsonResponse({ deleted: true, id: 'u-bursar' });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const session = await registerSchoolWithBackend({
+      schoolName: 'Ridgeway Academy',
+      institutionCode: 'ridgeway.edupulse.gh',
+      location: 'Accra, Ghana',
+      contactPhone: '024 555 0100',
+      headmasterName: 'Dr. Kojo Mensah',
+      email: 'head@ridgeway.gh',
+      password: 'StrongPassword@2026',
+    });
+    expect(session.user.schoolName).toBe('Ridgeway Academy');
+    expect(getStoredSession()?.accessToken).toBe('reg-access');
+
+    const listed = await fetchManagedUsers({ role: 'HEADMASTER' });
+    expect(listed.data).toHaveLength(1);
+
+    const created = await createManagedUser({
+      email: 'bursar@ridgeway.gh',
+      fullName: 'Efua Mensah',
+      role: 'BURSAR',
+      password: 'StrongPassword@2026',
+    });
+    expect(created.id).toBe('u-bursar');
+
+    const deactivated = await updateManagedUser('u-bursar', { isActive: false });
+    expect(deactivated.isActive).toBe(false);
+
+    const deleted = await deleteManagedUser('u-bursar');
+    expect(deleted.deleted).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 });

@@ -45,6 +45,7 @@ export const NAV_BY_ROLE: Record<Role, readonly PortalPage[]> = {
     'Calendar',
     'Announcements',
     'Reports',
+    'Users',
     'Settings',
   ],
   Teacher: [
@@ -113,6 +114,7 @@ export const PAGE_TO_SLUG: Record<PortalPage, string> = {
   Calendar: 'calendar',
   Announcements: 'announcements',
   Reports: 'reports',
+  Users: 'users',
   Settings: 'settings',
   'My Classes': 'my-classes',
   'My Profile': 'my-profile',

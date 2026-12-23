@@ -1484,6 +1484,12 @@ a { color: inherit; text-decoration: none; }
 .auth-quote-box { background: #1e2d42; color: #eaf1ff; border-radius: 10px; padding: 18px; }
 .auth-quote-box p { color: #eaf1ff; font-size: 13px; margin: 6px 0 8px; }
 .auth-card { background: #fff; border-radius: 14px; padding: 34px; box-shadow: 0 8px 30px rgba(15, 23, 42, 0.06); display: flex; flex-direction: column; justify-content: center; gap: 20px; }
+.auth-mode-tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 4px; background: var(--lp-surface-container); border-radius: 10px; }
+.auth-mode-btn { border: 0; background: none; padding: 9px 10px; border-radius: 7px; font-size: 13px; font-weight: 600; color: var(--lp-on-variant); }
+.auth-mode-btn.active { background: #fff; color: var(--lp-primary); box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
+.auth-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.auth-inline-link { border: 0; background: none; color: var(--lp-primary); font-size: 12px; font-weight: 600; padding: 0; text-transform: none; }
+.auth-inline-link:hover { text-decoration: underline; }
 .auth-persona-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 5px; background: var(--lp-surface-container); border-radius: 10px; }
 .auth-persona-btn { border: 0; background: none; padding: 10px 6px; border-radius: 7px; font-size: 12px; font-weight: 500; color: var(--lp-on-variant); display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .auth-persona-btn.active { background: #fff; color: var(--lp-primary); font-weight: 700; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
@@ -1585,7 +1591,7 @@ a { color: inherit; text-decoration: none; }
   .lp-quote-card { padding: 20px; }
   .lp-cta-banner { padding: 24px; }
   .lp-cta-banner h2 { font-size: 24px; }
-  .lp-grid-4, .lp-grid-3, .lp-grid-2, .lp-metrics-band, .lp-mock-kpis, .lp-footer-grid, .auth-bento { grid-template-columns: 1fr; }
+  .lp-grid-4, .lp-grid-3, .lp-grid-2, .lp-metrics-band, .lp-mock-kpis, .lp-footer-grid, .auth-bento, .auth-form-grid { grid-template-columns: 1fr; }
   .auth-persona-grid { grid-template-columns: repeat(2, 1fr); }
   .auth-card { padding: 22px; }
   .lp-nav-actions .hide-sm { display: none; }

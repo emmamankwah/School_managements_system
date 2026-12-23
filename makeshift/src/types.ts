@@ -16,6 +16,7 @@ export type PortalPage =
   | 'Calendar'
   | 'Announcements'
   | 'Reports'
+  | 'Users'
   | 'Settings'
   | 'My Classes'
   | 'My Profile'

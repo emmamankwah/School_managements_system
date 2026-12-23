@@ -1,7 +1,13 @@
-import { PaymentMethod } from '@prisma/client';
+import { PaymentMethod, Role } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import { parsePagination } from './http';
-import { createPaymentSchema, updateSettingsSchema } from './validators';
+import {
+  createPaymentSchema,
+  createUserSchema,
+  registerSchoolSchema,
+  updateSettingsSchema,
+  updateUserSchema,
+} from './validators';
 
 describe('validators & pagination', () => {
   it('caps pageSize at 100 and normalizes invalid query params', () => {
@@ -47,5 +53,58 @@ describe('validators & pagination', () => {
     expect(() =>
       updateSettingsSchema.parse({ rowsPerPageDefault: 30 }),
     ).toThrow();
+  });
+
+  it('validates school registration payloads and rejects malformed institution codes', () => {
+    expect(() =>
+      registerSchoolSchema.parse({
+        schoolName: 'Accra Heritage School',
+        institutionCode: 'heritage.edupulse.gh',
+        location: 'Accra, Ghana',
+        contactPhone: '024 555 1212',
+        headmasterName: 'Dr. Kojo Mensah',
+        email: 'headmaster@heritage.edupulse.gh',
+        password: 'StrongPassword@2026',
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      registerSchoolSchema.parse({
+        schoolName: 'Accra Heritage School',
+        institutionCode: 'bad code!',
+        location: 'Accra, Ghana',
+        contactPhone: '024 555 1212',
+        headmasterName: 'Dr. Kojo Mensah',
+        email: 'headmaster@heritage.edupulse.gh',
+        password: 'StrongPassword@2026',
+      }),
+    ).toThrow();
+  });
+
+  it('validates admin user creation and update schemas', () => {
+    expect(() =>
+      createUserSchema.parse({
+        email: 'bursar2@adom.edupulse.gh',
+        fullName: 'Abena Boateng',
+        role: Role.BURSAR,
+        password: 'StrongPassword@2026',
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      createUserSchema.parse({
+        email: 'bad-email',
+        fullName: 'A',
+        role: Role.BURSAR,
+        password: 'short',
+      }),
+    ).toThrow();
+
+    expect(() =>
+      updateUserSchema.parse({
+        isActive: false,
+        role: Role.TEACHER,
+      }),
+    ).not.toThrow();
   });
 });

@@ -6,13 +6,72 @@ import {
   PaymentMethod,
   PaymentStatus,
   RecordStatus,
+  Role,
 } from '@prisma/client';
 import { z } from 'zod';
+
+const INSTITUTION_CODE_REGEX = /^[a-z0-9][a-z0-9.-]{2,60}[a-z0-9]$/i;
 
 export const loginSchema = z.object({
   institutionCode: z.string().trim().min(1),
   email: z.string().trim().email(),
   password: z.string().min(6),
+});
+
+export const registerSchoolSchema = z.object({
+  schoolName: z.string().trim().min(2, 'School name must be at least 2 characters.').max(120),
+  institutionCode: z
+    .string()
+    .trim()
+    .regex(
+      INSTITUTION_CODE_REGEX,
+      'Institution code must be 4–62 characters using letters, numbers, dots, or hyphens.',
+    ),
+  location: z.string().trim().min(2, 'Location is required.').max(120),
+  motto: z.string().trim().max(180).optional(),
+  contactPhone: z.string().trim().min(6, 'Contact phone is required.').max(40),
+  headmasterName: z.string().trim().min(2, 'Headmaster name is required.').max(120),
+  bursarName: z.string().trim().max(120).optional(),
+  brandColor: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'brandColor must be a 6-digit hex color.')
+    .optional(),
+  email: z.string().trim().email('Valid administrator email is required.'),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long.')
+    .max(128, 'Password must be at most 128 characters long.'),
+});
+
+export const createUserSchema = z.object({
+  email: z.string().trim().email('Valid email address is required.'),
+  fullName: z.string().trim().min(2, 'Full name is required.').max(120),
+  phone: z.string().trim().max(40).optional().nullable(),
+  role: z.nativeEnum(Role),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long.')
+    .max(128, 'Password must be at most 128 characters long.'),
+  isActive: z.boolean().optional(),
+  studentId: z.string().trim().min(1).optional().nullable(),
+  teacherId: z.string().trim().min(1).optional().nullable(),
+  guardianStudentIds: z.array(z.string().trim().min(1)).optional(),
+});
+
+export const updateUserSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
+  phone: z.string().trim().max(40).optional().nullable(),
+  role: z.nativeEnum(Role).optional(),
+  isActive: z.boolean().optional(),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long.')
+    .max(128, 'Password must be at most 128 characters long.')
+    .optional(),
+  studentId: z.string().trim().min(1).optional().nullable(),
+  teacherId: z.string().trim().min(1).optional().nullable(),
+  guardianStudentIds: z.array(z.string().trim().min(1)).optional(),
 });
 
 export const refreshSchema = z.object({

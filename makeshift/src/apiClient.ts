@@ -216,6 +216,109 @@ export async function loginWithBackend(input: {
   return data;
 }
 
+export interface RegisterSchoolInput {
+  schoolName: string;
+  institutionCode: string;
+  location: string;
+  contactPhone: string;
+  headmasterName: string;
+  email: string;
+  password: string;
+  motto?: string;
+}
+
+export async function registerSchoolWithBackend(
+  input: RegisterSchoolInput,
+): Promise<AuthSession> {
+  const data = await apiFetch<AuthSession>('/auth/register-school', {
+    method: 'POST',
+    skipAuth: true,
+    body: JSON.stringify(input),
+  });
+  setStoredSession(data);
+  return data;
+}
+
+export interface ManagedUser {
+  id: string;
+  schoolId: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  role: BackendRole;
+  isActive: boolean;
+  lastLoginAt: string | null;
+  createdAt: string;
+  studentProfile?: { id: string; studentCode: string; fullName: string; className: string } | null;
+  teacherProfile?: {
+    id: string;
+    teacherCode: string;
+    fullName: string;
+    subject: string;
+    className: string;
+  } | null;
+  guardianLinks?: Array<{
+    studentId: string;
+    relationship: string;
+    student: { id: string; studentCode: string; fullName: string; className: string };
+  }>;
+}
+
+export interface CreateManagedUserInput {
+  email: string;
+  fullName: string;
+  phone?: string;
+  role: BackendRole;
+  password: string;
+  isActive?: boolean;
+}
+
+export interface UpdateManagedUserInput {
+  fullName?: string;
+  phone?: string | null;
+  role?: BackendRole;
+  isActive?: boolean;
+  password?: string;
+}
+
+export async function fetchManagedUsers(params?: {
+  search?: string;
+  role?: string;
+  status?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<{ data: ManagedUser[]; meta: { page: number; pageSize: number; total: number; totalPages: number } }> {
+  const qs = new URLSearchParams();
+  if (params?.search) qs.set('search', params.search);
+  if (params?.role) qs.set('role', params.role);
+  if (params?.status) qs.set('status', params.status);
+  if (params?.page) qs.set('page', String(params.page));
+  if (params?.pageSize) qs.set('pageSize', String(params.pageSize));
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiFetch(`/users${suffix}`);
+}
+
+export async function createManagedUser(input: CreateManagedUserInput): Promise<ManagedUser> {
+  return apiFetch<ManagedUser>('/users', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function updateManagedUser(
+  id: string,
+  input: UpdateManagedUserInput,
+): Promise<ManagedUser> {
+  return apiFetch<ManagedUser>(`/users/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteManagedUser(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiFetch(`/users/${id}`, { method: 'DELETE' });
+}
+
 export async function logoutFromBackend(): Promise<void> {
   const session = getStoredSession();
   if (session) {
