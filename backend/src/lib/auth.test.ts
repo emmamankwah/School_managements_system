@@ -22,7 +22,13 @@ import {
   verifyRefreshTokenHash,
 } from './auth';
 import { ApiError } from './http';
-import { checkRateLimit, clearRateLimit, resetAllRateLimits } from './rate-limit';
+import {
+  checkRateLimit,
+  checkRateLimitDistributed,
+  clearRateLimit,
+  clearRateLimitDistributed,
+  resetAllRateLimits,
+} from './rate-limit';
 
 describe('auth JWT, refresh hashing, rate limiting & RBAC helpers', () => {
   const claims = {
@@ -151,5 +157,30 @@ describe('auth JWT, refresh hashing, rate limiting & RBAC helpers', () => {
     // Domain separation across user and purpose
     expect(verifyOtpCodeHash('user-2', 'LOGIN', code, hash)).toBe(false);
     expect(verifyOtpCodeHash('user-1', 'PASSWORD_RESET', code, hash)).toBe(false);
+  });
+
+  it('enforces distributed rate limits via pluggable Redis store', async () => {
+    const counts = new Map<string, number>();
+    const fakeStore = {
+      async increment(key: string, windowMs: number) {
+        const next = (counts.get(key) ?? 0) + 1;
+        counts.set(key, next);
+        return { count: next, ttlMs: windowMs };
+      },
+      async clear(key: string) {
+        counts.delete(key);
+      },
+    };
+
+    await checkRateLimitDistributed('dist:test', 2, 60_000, fakeStore);
+    await checkRateLimitDistributed('dist:test', 2, 60_000, fakeStore);
+    await expect(checkRateLimitDistributed('dist:test', 2, 60_000, fakeStore)).rejects.toThrow(
+      ApiError,
+    );
+
+    await clearRateLimitDistributed('dist:test', fakeStore);
+    await expect(
+      checkRateLimitDistributed('dist:test', 2, 60_000, fakeStore),
+    ).resolves.toBeUndefined();
   });
 });

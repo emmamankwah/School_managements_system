@@ -5,7 +5,7 @@ import { NO_STORE_HEADERS } from '@/lib/auth';
 import { ApiError, handleRoute, parseJsonBody } from '@/lib/http';
 import { issueEmailOtpChallenge } from '@/lib/otp';
 import { prisma } from '@/lib/prisma';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkRateLimitDistributed, getClientIp } from '@/lib/rate-limit';
 import { registerSchoolSchema } from '@/lib/validators';
 
 const REGISTER_WINDOW_MS = 15 * 60 * 1000;
@@ -13,7 +13,11 @@ const MAX_REGISTER_ATTEMPTS = 10;
 
 export async function POST(req: NextRequest) {
   return handleRoute(async () => {
-    checkRateLimit(`register:${getClientIp(req)}`, MAX_REGISTER_ATTEMPTS, REGISTER_WINDOW_MS);
+    await checkRateLimitDistributed(
+      `register:${getClientIp(req)}`,
+      MAX_REGISTER_ATTEMPTS,
+      REGISTER_WINDOW_MS,
+    );
 
     const dto = await parseJsonBody(req, registerSchoolSchema);
     const institutionCode = dto.institutionCode.toLowerCase();

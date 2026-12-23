@@ -6,7 +6,7 @@ import {
 } from '@/lib/auth';
 import { handleRoute, parseJsonBody } from '@/lib/http';
 import { prisma } from '@/lib/prisma';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkRateLimitDistributed, getClientIp } from '@/lib/rate-limit';
 import { forgotPasswordSchema } from '@/lib/validators';
 
 const FORGOT_WINDOW_MS = 15 * 60 * 1000;
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     const institutionCode = dto.institutionCode.toLowerCase();
     const email = dto.email.toLowerCase();
 
-    checkRateLimit(
+    await checkRateLimitDistributed(
       `forgot:${getClientIp(req)}:${institutionCode}:${email}`,
       MAX_FORGOT_ATTEMPTS,
       FORGOT_WINDOW_MS,

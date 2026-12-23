@@ -20,6 +20,7 @@ import {
   getStoredSession,
   isAuthOtpChallenge,
   isStrictAuthRequired,
+  keepSessionAlive,
   loginWithBackend,
   logoutFromBackend,
   registerSchoolWithBackend,
@@ -176,6 +177,31 @@ function RootLayout() {
       active = false;
     };
   }, [queryClient]);
+
+  // Proactively keep HttpOnly access cookie fresh every 12 minutes so <img> media & downloads never expire
+  useEffect(() => {
+    if (!authUser) return;
+    let lastRefreshAt = Date.now();
+    const REFRESH_INTERVAL_MS = 12 * 60 * 1000;
+
+    const triggerRefresh = () => {
+      lastRefreshAt = Date.now();
+      void keepSessionAlive();
+    };
+
+    const timer = window.setInterval(triggerRefresh, REFRESH_INTERVAL_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastRefreshAt >= REFRESH_INTERVAL_MS) {
+        triggerRefresh();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [authUser]);
 
   const signIn = useCallback(
     async (credentials: LoginCredentials): Promise<AuthActionOutcome> => {

@@ -1163,6 +1163,37 @@ export async function importCsvToBackend(input: {
   });
 }
 
+/**
+ * Proactively rotates the HttpOnly access cookie before its 15-minute TTL expires
+ * so browser <img> tags (school logos, passport photos) and attachment links stay authenticated.
+ */
+export async function keepSessionAlive(): Promise<boolean> {
+  const session = getStoredSession();
+  if (!session) return false;
+  const refreshed = await refreshAccessToken(session);
+  return Boolean(refreshed);
+}
+
+export type NotificationDispatchType = 'FEE_REMINDERS' | 'ATTENDANCE_ALERTS' | 'WEEKLY_DIGEST';
+
+export interface NotificationDispatchResult {
+  ok: boolean;
+  type: NotificationDispatchType;
+  delivery: 'smtp' | 'sms-gateway' | 'dev-fallback';
+  recipientCount: number;
+  summary: string;
+}
+
+export async function dispatchSchoolNotifications(input: {
+  type: NotificationDispatchType;
+  date?: string;
+}): Promise<NotificationDispatchResult> {
+  return apiFetch<NotificationDispatchResult>('/notifications/dispatch', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
 export async function logoutFromBackend(): Promise<void> {
   const session = getStoredSession();
   if (session) {

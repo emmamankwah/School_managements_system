@@ -201,3 +201,39 @@ export async function sendOtpEmail(
     );
   }
 }
+
+export async function sendSchoolEmail(
+  input: { to: string; subject: string; text: string; html: string },
+  customTransporter?: Transporter,
+): Promise<SendOtpEmailResult> {
+  const cfg = getGoogleSmtpConfig();
+
+  if (!customTransporter && !isGoogleSmtpConfigured()) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new ApiError(
+        503,
+        'Google SMTP is not configured. Set SMTP_USER and SMTP_PASS in the server environment.',
+      );
+    }
+    console.info(`[EduPulse Dev Email] to=${input.to} subject="${input.subject}"`);
+    return { delivery: 'dev-fallback' };
+  }
+
+  try {
+    const transporter = customTransporter ?? getTransporter(cfg);
+    const info = await transporter.sendMail({
+      from: cfg.from,
+      to: input.to,
+      subject: input.subject,
+      text: input.text,
+      html: input.html,
+    });
+    return {
+      delivery: 'smtp',
+      messageId: info.messageId,
+    };
+  } catch (err) {
+    console.error('[EduPulse Google SMTP Error]', err);
+    throw new ApiError(502, 'Failed to send email via Google SMTP.');
+  }
+}

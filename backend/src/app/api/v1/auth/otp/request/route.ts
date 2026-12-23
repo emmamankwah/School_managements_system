@@ -4,7 +4,7 @@ import { handleRoute, parseJsonBody } from '@/lib/http';
 import { isGoogleSmtpConfigured } from '@/lib/mailer';
 import { issueEmailOtpChallenge, OTP_RESEND_COOLDOWN_SEC } from '@/lib/otp';
 import { prisma } from '@/lib/prisma';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkRateLimitDistributed, getClientIp } from '@/lib/rate-limit';
 import { requestOtpSchema } from '@/lib/validators';
 
 const OTP_WINDOW_MS = 15 * 60 * 1000;
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const email = dto.email.toLowerCase();
     const purpose = dto.purpose;
 
-    checkRateLimit(
+    await checkRateLimitDistributed(
       `otp-req:${getClientIp(req)}:${institutionCode}:${email}:${purpose}`,
       MAX_OTP_REQUESTS,
       OTP_WINDOW_MS,

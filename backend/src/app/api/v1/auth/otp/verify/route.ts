@@ -11,7 +11,7 @@ import {
 } from '@/lib/auth';
 import { ApiError, handleRoute, parseJsonBody } from '@/lib/http';
 import { prisma } from '@/lib/prisma';
-import { checkRateLimit, clearRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkRateLimitDistributed, clearRateLimitDistributed, getClientIp } from '@/lib/rate-limit';
 import { verifyOtpSchema } from '@/lib/validators';
 
 const VERIFY_WINDOW_MS = 15 * 60 * 1000;
@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
     const purpose = dto.purpose;
     const rateKey = `otp-verify:${getClientIp(req)}:${institutionCode}:${email}:${purpose}`;
 
-    checkRateLimit(rateKey, MAX_VERIFY_ATTEMPTS, VERIFY_WINDOW_MS);
+    await checkRateLimitDistributed(rateKey, MAX_VERIFY_ATTEMPTS, VERIFY_WINDOW_MS);
 
     const school = await prisma.school.findUnique({
       where: { institutionCode },
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
       data: { consumedAt: now },
     });
 
-    clearRateLimit(rateKey);
+    await clearRateLimitDistributed(rateKey);
 
     if (purpose === OtpPurpose.PASSWORD_RESET) {
       const rawResetToken = generatePasswordResetToken();

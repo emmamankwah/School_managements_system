@@ -5,7 +5,7 @@ import { NO_STORE_HEADERS } from '@/lib/auth';
 import { ApiError, handleRoute, parseJsonBody } from '@/lib/http';
 import { issueEmailOtpChallenge } from '@/lib/otp';
 import { prisma } from '@/lib/prisma';
-import { checkRateLimit, clearRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkRateLimitDistributed, clearRateLimitDistributed, getClientIp } from '@/lib/rate-limit';
 import { loginSchema } from '@/lib/validators';
 
 // Precomputed dummy bcrypt hash to equalize response timing on unknown users/schools
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const email = dto.email.toLowerCase();
     const rateKey = `login:${getClientIp(req)}:${institutionCode}:${email}`;
 
-    checkRateLimit(rateKey, MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
+    await checkRateLimitDistributed(rateKey, MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW_MS);
 
     const school = await prisma.school.findUnique({
       where: { institutionCode },
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    clearRateLimit(rateKey);
+    await clearRateLimitDistributed(rateKey);
 
     const purpose = user.emailVerifiedAt ? OtpPurpose.LOGIN : OtpPurpose.EMAIL_VERIFICATION;
     const challenge = await issueEmailOtpChallenge({

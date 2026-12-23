@@ -1,7 +1,8 @@
-import { Role } from '@prisma/client';
+import { AttendanceStatus, Role } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import { NO_STORE_HEADERS, requireAuth } from '@/lib/auth';
 import { ApiError, handleRoute, parseJsonBody } from '@/lib/http';
+import { sendSmsAlert } from '@/lib/notifications';
 import { prisma } from '@/lib/prisma';
 import { bulkAttendanceSchema } from '@/lib/validators';
 
@@ -12,7 +13,11 @@ export async function POST(req: NextRequest) {
 
     const settings = await prisma.schoolSettings.findUnique({
       where: { schoolId: user.schoolId },
-      select: { currentTerm: true },
+      select: {
+        currentTerm: true,
+        smsAttendanceAlerts: true,
+        school: { select: { schoolName: true } },
+      },
     });
     const term = dto.term || settings?.currentTerm || 'Term 1';
     const dateObj = new Date(dto.date);
@@ -24,13 +29,30 @@ export async function POST(req: NextRequest) {
         schoolId: user.schoolId,
         OR: [{ id: { in: requestedIds } }, { studentCode: { in: requestedIds } }],
       },
-      select: { id: true, studentCode: true, className: true },
+      select: {
+        id: true,
+        studentCode: true,
+        className: true,
+        fullName: true,
+        guardianName: true,
+        guardianPhone: true,
+      },
     });
 
-    const studentMap = new Map<string, { id: string; className: string }>();
+    const studentMap = new Map<
+      string,
+      { id: string; className: string; fullName: string; guardianName: string; guardianPhone: string }
+    >();
     for (const s of students) {
-      studentMap.set(s.id, { id: s.id, className: s.className });
-      studentMap.set(s.studentCode, { id: s.id, className: s.className });
+      const info = {
+        id: s.id,
+        className: s.className,
+        fullName: s.fullName,
+        guardianName: s.guardianName,
+        guardianPhone: s.guardianPhone,
+      };
+      studentMap.set(s.id, info);
+      studentMap.set(s.studentCode, info);
     }
 
     const resolvedEntries = dto.entries.map((entry) => {
@@ -42,6 +64,9 @@ export async function POST(req: NextRequest) {
         studentId: found.id,
         className: dto.className || found.className,
         status: entry.status,
+        fullName: found.fullName,
+        guardianName: found.guardianName,
+        guardianPhone: found.guardianPhone,
       };
     });
 
@@ -74,6 +99,25 @@ export async function POST(req: NextRequest) {
       ),
     );
 
+    let alertsSent = 0;
+    if (settings?.smsAttendanceAlerts) {
+      const flagged = resolvedEntries.filter(
+        (e) => e.status === AttendanceStatus.ABSENT || e.status === AttendanceStatus.LATE,
+      );
+      const isoDate = dateObj.toISOString().slice(0, 10);
+      for (const item of flagged) {
+        try {
+          await sendSmsAlert({
+            to: item.guardianPhone,
+            message: `${settings.school.schoolName}: Dear ${item.guardianName}, ${item.fullName} (${item.className}) was marked ${item.status.toLowerCase()} on ${isoDate}.`,
+          });
+          alertsSent += 1;
+        } catch {
+          // Never fail attendance recording if SMS gateway is unreachable
+        }
+      }
+    }
+
     return NextResponse.json(
       {
         ok: true,
@@ -81,6 +125,7 @@ export async function POST(req: NextRequest) {
         date: dateObj.toISOString().slice(0, 10),
         term,
         savedCount: resolvedEntries.length,
+        alertsSent,
       },
       { headers: NO_STORE_HEADERS },
     );

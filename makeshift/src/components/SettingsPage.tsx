@@ -1,6 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { getStoredSession, resolveMediaUrl, uploadMediaFile } from '../apiClient';
+import {
+  dispatchSchoolNotifications,
+  getStoredSession,
+  resolveMediaUrl,
+  uploadMediaFile,
+  type NotificationDispatchType,
+} from '../apiClient';
 import {
   ALLOWED_PAGE_SIZES,
   BRAND_SWATCHES,
@@ -317,6 +323,7 @@ export default function SettingsPage({
   const { resetDemo } = useResetDemoMutation(onStorageError);
   const queryClient = useQueryClient();
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [dispatchingType, setDispatchingType] = useState<NotificationDispatchType | null>(null);
 
   const [activeTab, setActiveTab] = useState<SettingsTabId>('profile');
   const [draft, setDraft] = useState<SettingsDraft>(() => cloneSettings(settings));
@@ -622,6 +629,25 @@ export default function SettingsPage({
       }
     } finally {
       setUploadingLogo(false);
+    }
+  };
+
+  const handleDispatchNotification = async (type: NotificationDispatchType) => {
+    if (!getStoredSession()) {
+      if (showToast) showToast('Sign in to the live backend API to send notifications.', 'warning');
+      return;
+    }
+    setDispatchingType(type);
+    try {
+      const res = await dispatchSchoolNotifications({ type });
+      await queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
+      if (showToast) showToast(res.summary, 'success');
+    } catch (err) {
+      if (showToast) {
+        showToast(err instanceof Error ? err.message : 'Unable to dispatch notification.', 'error');
+      }
+    } finally {
+      setDispatchingType(null);
     }
   };
 
@@ -1344,8 +1370,8 @@ export default function SettingsPage({
                 <div>
                   <strong>Portal Maintenance Lock</strong>
                   <p>
-                    Display a maintenance banner and pause record additions/edits for non-Headmaster
-                    roles.
+                    Display a maintenance banner and enforce read-only mode on both UI and backend
+                    API for non-Headmaster roles.
                   </p>
                 </div>
                 <input
@@ -1355,6 +1381,44 @@ export default function SettingsPage({
                   onChange={(e) => updateControls('portalMaintenanceLock', e.target.checked)}
                 />
               </label>
+
+              {getStoredSession() && (
+                <div className="media-upload-row" style={{ marginTop: 8 }}>
+                  <div style={{ flex: 1 }}>
+                    <strong style={{ fontSize: 13 }}>Run Notification Dispatch Now</strong>
+                    <div className="muted" style={{ fontSize: 12 }}>
+                      Trigger enabled SMS reminders or the weekly Google SMTP digest immediately
+                      (save toggle changes first).
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={Boolean(dispatchingType) || !committedSettings.controls.smsFeeReminders}
+                      onClick={() => void handleDispatchNotification('FEE_REMINDERS')}
+                    >
+                      {dispatchingType === 'FEE_REMINDERS' ? 'Sending…' : 'Send Fee Reminders'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={Boolean(dispatchingType) || !committedSettings.controls.smsAttendanceAlerts}
+                      onClick={() => void handleDispatchNotification('ATTENDANCE_ALERTS')}
+                    >
+                      {dispatchingType === 'ATTENDANCE_ALERTS' ? 'Sending…' : 'Send Attendance Alerts'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn primary"
+                      disabled={Boolean(dispatchingType) || !committedSettings.controls.emailWeeklyDigest}
+                      onClick={() => void handleDispatchNotification('WEEKLY_DIGEST')}
+                    >
+                      {dispatchingType === 'WEEKLY_DIGEST' ? 'Sending…' : 'Send Weekly Digest'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </section>

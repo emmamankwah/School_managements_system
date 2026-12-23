@@ -259,6 +259,12 @@ export function assertRole(user: Pick<AuthenticatedUser, 'role'>, allowedRoles?:
   }
 }
 
+const MAINTENANCE_EXEMPT_PATHS = new Set([
+  '/api/v1/auth/logout',
+  '/api/v1/auth/refresh',
+  '/api/v1/auth/change-password',
+]);
+
 export async function requireAuth(
   req: NextRequest,
   allowedRoles?: readonly Role[],
@@ -276,7 +282,13 @@ export async function requireAuth(
       role: true,
       isActive: true,
       refreshTokenHash: true,
-      school: { select: { institutionCode: true, status: true } },
+      school: {
+        select: {
+          institutionCode: true,
+          status: true,
+          settings: { select: { portalMaintenanceLock: true } },
+        },
+      },
     },
   });
 
@@ -288,6 +300,21 @@ export async function requireAuth(
     throw new ApiError(
       403,
       'This school workspace has been suspended. Please contact platform support.',
+    );
+  }
+
+  const isMutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase());
+  const isPrivileged = user.role === Role.HEADMASTER || user.role === Role.SUPER_ADMIN;
+  const pathname = req.nextUrl?.pathname ?? '';
+  if (
+    isMutating &&
+    !isPrivileged &&
+    user.school.settings?.portalMaintenanceLock &&
+    !MAINTENANCE_EXEMPT_PATHS.has(pathname)
+  ) {
+    throw new ApiError(
+      423,
+      'School portal is currently in maintenance lock. Only the Headmaster can make changes.',
     );
   }
 

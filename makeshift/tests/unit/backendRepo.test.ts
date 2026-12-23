@@ -11,6 +11,7 @@ import {
   createTimetableSlot,
   deleteAdminSchool,
   deleteManagedUser,
+  dispatchSchoolNotifications,
   fetchAdminOverview,
   fetchAdminSchools,
   fetchAdminUsers,
@@ -870,5 +871,81 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
     });
     expect(committed.importedCount).toBe(2);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('hydrates multi-page student collections beyond 100 rows and dispatches school notifications', async () => {
+    setStoredSession({
+      accessToken: 'hm-access',
+      refreshToken: 'hm-refresh',
+      user: {
+        id: 'u-1',
+        email: 'headmaster@adom.edupulse.gh',
+        fullName: 'Dr. Ama Ofori',
+        role: 'HEADMASTER',
+        schoolId: 's-1',
+        institutionCode: 'adom.edupulse.gh',
+        schoolName: 'Adom Academy',
+      },
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/students') && url.includes('page=1')) {
+        return jsonResponse({
+          data: [
+            {
+              id: 's-1',
+              studentCode: 'EP-001',
+              fullName: 'Page One Student',
+              className: 'JHS 1',
+              guardianName: 'G1',
+              guardianPhone: '0240000001',
+              status: 'ACTIVE',
+            },
+          ],
+          meta: { page: 1, pageSize: 100, total: 101, totalPages: 2 },
+        });
+      }
+      if (url.includes('/students') && url.includes('page=2')) {
+        return jsonResponse({
+          data: [
+            {
+              id: 's-2',
+              studentCode: 'EP-101',
+              fullName: 'Page Two Student',
+              className: 'JHS 2',
+              guardianName: 'G2',
+              guardianPhone: '0240000002',
+              status: 'ACTIVE',
+            },
+          ],
+          meta: { page: 2, pageSize: 100, total: 101, totalPages: 2 },
+        });
+      }
+      if (url.endsWith('/notifications/dispatch')) {
+        return jsonResponse({
+          ok: true,
+          type: 'FEE_REMINDERS',
+          delivery: 'dev-fallback',
+          recipientCount: 3,
+          summary: 'Dispatched 3 fee balance reminder(s).',
+        });
+      }
+      if (url.includes('/settings/audit') || url.includes('/reports/snapshots')) {
+        return jsonResponse({ data: [] });
+      }
+      if (url.includes('/settings')) {
+        return jsonResponse(null);
+      }
+      return jsonResponse({ data: [], meta: { page: 1, pageSize: 100, total: 0, totalPages: 1 } });
+    });
+
+    const db = await loadDbFromBackend();
+    expect(db.students).toHaveLength(2);
+    expect(db.students.map((s) => s.id)).toEqual(['EP-001', 'EP-101']);
+
+    const notif = await dispatchSchoolNotifications({ type: 'FEE_REMINDERS' });
+    expect(notif.ok).toBe(true);
+    expect(notif.recipientCount).toBe(3);
   });
 });

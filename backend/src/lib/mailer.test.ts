@@ -8,7 +8,9 @@ import {
   isGoogleSmtpConfigured,
   resetMailerTransportCache,
   sendOtpEmail,
+  sendSchoolEmail,
 } from './mailer';
+import { sendSmsAlert } from './notifications';
 
 describe('Google SMTP mailer & OTP email builder', () => {
   afterEach(() => {
@@ -117,6 +119,32 @@ describe('Google SMTP mailer & OTP email builder', () => {
     } finally {
       if (prevUser !== undefined) process.env.SMTP_USER = prevUser;
       if (prevPass !== undefined) process.env.SMTP_PASS = prevPass;
+    }
+  });
+
+  it('dispatches generic school emails and SMS alerts cleanly with dev-fallback and gateway modes', async () => {
+    const sendMail = vi.fn().mockResolvedValue({ messageId: '<digest-1@gmail.com>' });
+    const fakeTransport = { sendMail } as unknown as Transporter;
+    const emailRes = await sendSchoolEmail(
+      {
+        to: 'headmaster@adom.edupulse.gh',
+        subject: 'Weekly Digest',
+        text: 'Summary',
+        html: '<p>Summary</p>',
+      },
+      fakeTransport,
+    );
+    expect(emailRes.delivery).toBe('smtp');
+
+    const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const prevUrl = process.env.SMS_PROVIDER_URL;
+    delete process.env.SMS_PROVIDER_URL;
+    try {
+      const smsFallback = await sendSmsAlert({ to: '0245550100', message: 'Test alert' });
+      expect(smsFallback.delivery).toBe('dev-fallback');
+      expect(infoSpy).toHaveBeenCalledWith(expect.stringContaining('0245550100'));
+    } finally {
+      if (prevUrl !== undefined) process.env.SMS_PROVIDER_URL = prevUrl;
     }
   });
 });

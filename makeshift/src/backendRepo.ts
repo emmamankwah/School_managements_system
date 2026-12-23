@@ -417,6 +417,40 @@ async function safeGet<T>(path: string, fallback: T): Promise<T> {
   }
 }
 
+async function fetchAllPages<T>(basePath: string, maxPages = 10): Promise<PaginatedApiResponse<T>> {
+  const empty: PaginatedApiResponse<T> = {
+    data: [],
+    meta: { page: 1, pageSize: 100, total: 0, totalPages: 1 },
+  };
+  const sep = basePath.includes('?') ? '&' : '?';
+  const first = await safeGet<PaginatedApiResponse<T>>(
+    `${basePath}${sep}page=1&pageSize=100`,
+    empty,
+  );
+  const totalPages = Math.min(Math.max(1, first.meta?.totalPages || 1), maxPages);
+  if (totalPages <= 1) {
+    return first;
+  }
+
+  const pageRequests: Array<Promise<PaginatedApiResponse<T>>> = [];
+  for (let p = 2; p <= totalPages; p += 1) {
+    pageRequests.push(
+      safeGet<PaginatedApiResponse<T>>(`${basePath}${sep}page=${p}&pageSize=100`, empty),
+    );
+  }
+  const rest = await Promise.all(pageRequests);
+  const merged = [...first.data, ...rest.flatMap((r) => r.data)];
+  return {
+    data: merged,
+    meta: {
+      page: 1,
+      pageSize: merged.length || 100,
+      total: first.meta?.total ?? merged.length,
+      totalPages: first.meta?.totalPages ?? totalPages,
+    },
+  };
+}
+
 export async function loadDbFromBackend(): Promise<EduPulseDb> {
   const session = getStoredSession();
   if (!session) {
@@ -450,24 +484,24 @@ export async function loadDbFromBackend(): Promise<EduPulseDb> {
     snapshotsRes,
   ] = await Promise.all([
     safeGet<BackendSettingsPayload | null>('/settings', null),
-    safeGet<PaginatedApiResponse<BackendStudent>>('/students?pageSize=100', emptyPage()),
+    fetchAllPages<BackendStudent>('/students'),
     canReadTeachers
-      ? safeGet<PaginatedApiResponse<BackendTeacher>>('/teachers?pageSize=100', emptyPage())
+      ? fetchAllPages<BackendTeacher>('/teachers')
       : Promise.resolve(emptyPage<BackendTeacher>()),
     canReadAcademic
-      ? safeGet<PaginatedApiResponse<BackendAttendance>>('/attendance?pageSize=100', emptyPage())
+      ? fetchAllPages<BackendAttendance>('/attendance')
       : Promise.resolve(emptyPage<BackendAttendance>()),
     canReadAcademic
-      ? safeGet<PaginatedApiResponse<BackendResult>>('/results?pageSize=100', emptyPage())
+      ? fetchAllPages<BackendResult>('/results')
       : Promise.resolve(emptyPage<BackendResult>()),
     canReadFinance
-      ? safeGet<PaginatedApiResponse<BackendFee>>('/fees?pageSize=100', emptyPage())
+      ? fetchAllPages<BackendFee>('/fees')
       : Promise.resolve(emptyPage<BackendFee>()),
     canReadFinance
-      ? safeGet<PaginatedApiResponse<BackendPayment>>('/payments?pageSize=100', emptyPage())
+      ? fetchAllPages<BackendPayment>('/payments')
       : Promise.resolve(emptyPage<BackendPayment>()),
-    safeGet<PaginatedApiResponse<BackendAnnouncement>>('/announcements?pageSize=100', emptyPage()),
-    safeGet<PaginatedApiResponse<BackendCalendarEvent>>('/calendar?pageSize=100', emptyPage()),
+    fetchAllPages<BackendAnnouncement>('/announcements'),
+    fetchAllPages<BackendCalendarEvent>('/calendar'),
     canReadAudit
       ? safeGet<{ data: BackendAuditLog[] }>('/settings/audit', { data: [] })
       : Promise.resolve({ data: [] as BackendAuditLog[] }),

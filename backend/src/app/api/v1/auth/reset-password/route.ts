@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { hashPasswordResetToken, NO_STORE_HEADERS } from '@/lib/auth';
 import { ApiError, handleRoute, parseJsonBody } from '@/lib/http';
 import { prisma } from '@/lib/prisma';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkRateLimitDistributed, getClientIp } from '@/lib/rate-limit';
 import { resetPasswordSchema } from '@/lib/validators';
 
 const RESET_WINDOW_MS = 15 * 60 * 1000;
@@ -11,7 +11,7 @@ const MAX_RESET_ATTEMPTS = 10;
 
 export async function POST(req: NextRequest) {
   return handleRoute(async () => {
-    checkRateLimit(`reset:${getClientIp(req)}`, MAX_RESET_ATTEMPTS, RESET_WINDOW_MS);
+    await checkRateLimitDistributed(`reset:${getClientIp(req)}`, MAX_RESET_ATTEMPTS, RESET_WINDOW_MS);
 
     const dto = await parseJsonBody(req, resetPasswordSchema);
     const tokenHash = hashPasswordResetToken(dto.token);
