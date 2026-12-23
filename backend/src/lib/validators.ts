@@ -1,7 +1,9 @@
 import {
   AnnouncementStatus,
+  AssignmentStatus,
   AttendanceStatus,
   CalendarEventType,
+  DayOfWeek,
   FeeStatus,
   OtpPurpose,
   PaymentMethod,
@@ -305,4 +307,108 @@ export const createReportSnapshotSchema = z.object({
   rowCount: z.number().int().min(0),
   filters: z.record(z.unknown()),
   kpis: z.array(z.record(z.unknown())),
+});
+
+export const createClassroomSchema = z.object({
+  name: z.string().trim().min(1, 'Class name is required.').max(60),
+  level: z.string().trim().min(1).max(40).optional().default('JHS'),
+  room: z.string().trim().max(60).optional().default(''),
+  capacity: z.number().int().min(1).max(200).optional().default(40),
+  classTeacherName: z.string().trim().max(120).optional().default(''),
+  academicYear: z.string().trim().max(20).optional(),
+});
+export const updateClassroomSchema = createClassroomSchema.partial();
+
+export const createSubjectSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(2, 'Subject code must be 2–12 characters.')
+    .max(12)
+    .regex(/^[a-zA-Z0-9-]+$/, 'Subject code must use letters, numbers, or hyphens.'),
+  name: z.string().trim().min(2, 'Subject name is required.').max(80),
+  department: z.string().trim().max(60).optional().default('General'),
+  isCore: z.boolean().optional().default(true),
+});
+
+const HH_MM_REGEX = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const createTimetableSlotSchema = z.object({
+  className: z.string().trim().min(1, 'Class name is required.').max(60),
+  dayOfWeek: z.nativeEnum(DayOfWeek),
+  startTime: z.string().trim().regex(HH_MM_REGEX, 'startTime must be HH:MM (24h).'),
+  endTime: z.string().trim().regex(HH_MM_REGEX, 'endTime must be HH:MM (24h).'),
+  subjectName: z.string().trim().min(1, 'Subject is required.').max(80),
+  teacherName: z.string().trim().max(120).optional().default(''),
+  room: z.string().trim().max(60).optional().default(''),
+});
+
+export const bulkAttendanceSchema = z.object({
+  className: z.string().trim().min(1),
+  date: z.string().refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid date'),
+  term: z.string().trim().min(1).optional(),
+  entries: z
+    .array(
+      z.object({
+        studentId: z.string().trim().min(1),
+        status: z.nativeEnum(AttendanceStatus),
+      }),
+    )
+    .min(1, 'At least one student attendance entry is required.')
+    .max(200),
+});
+
+export const bulkResultsSchema = z.object({
+  className: z.string().trim().min(1),
+  subject: z.string().trim().min(1),
+  term: z.string().trim().min(1).optional(),
+  entries: z
+    .array(
+      z.object({
+        studentId: z.string().trim().min(1),
+        caScore: z.number().min(0).max(100),
+        examScore: z.number().min(0).max(100),
+      }),
+    )
+    .min(1, 'At least one student score entry is required.')
+    .max(200),
+});
+
+export const promoteStudentsSchema = z
+  .object({
+    fromClass: z.string().trim().min(1, 'Source class is required.'),
+    action: z.enum(['PROMOTE', 'GRADUATE']),
+    toClass: z.string().trim().min(1).max(60).optional(),
+    studentIds: z.array(z.string().trim().min(1)).optional(),
+  })
+  .refine(
+    (data) => data.action === 'GRADUATE' || Boolean(data.toClass && data.toClass !== data.fromClass),
+    {
+      message: 'A different target class (toClass) is required when promoting students.',
+      path: ['toClass'],
+    },
+  );
+
+export const createAssignmentSchema = z.object({
+  title: z.string().trim().min(2, 'Assignment title is required.').max(160),
+  subject: z.string().trim().min(1, 'Subject is required.').max(80),
+  className: z.string().trim().min(1, 'Class is required.').max(60),
+  term: z.string().trim().min(1).optional(),
+  description: z.string().trim().max(4000).optional().default(''),
+  dueDate: z.string().refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid dueDate'),
+  maxScore: z.number().int().min(1).max(1000).optional().default(20),
+  attachmentUrl: z.string().trim().url('Must be a valid URL').optional().nullable().or(z.literal('')),
+  status: z.nativeEnum(AssignmentStatus).optional().default(AssignmentStatus.OPEN),
+});
+export const updateAssignmentSchema = createAssignmentSchema.partial();
+
+export const submitAssignmentSchema = z.object({
+  content: z.string().trim().min(2, 'Submission response is required.').max(6000),
+  attachmentUrl: z.string().trim().url('Must be a valid URL').optional().nullable().or(z.literal('')),
+});
+
+export const gradeSubmissionSchema = z.object({
+  studentId: z.string().trim().min(1),
+  score: z.number().min(0).max(1000),
+  feedback: z.string().trim().max(2000).optional().default(''),
 });

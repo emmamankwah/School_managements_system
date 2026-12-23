@@ -130,3 +130,34 @@ export function generateCode(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 5).toUpperCase();
   return `${clean}-${ts}${rand}`;
 }
+
+export function gradeRemark(grade: GradeLetter | string): string {
+  switch (String(grade).toUpperCase()) {
+    case 'A':
+      return 'Excellent';
+    case 'B':
+      return 'Very Good';
+    case 'C':
+      return 'Good';
+    case 'D':
+      return 'Credit / Pass';
+    default:
+      return 'Needs Improvement';
+  }
+}
+
+export function formatOrdinal(rank: number): string {
+  const n = Math.max(1, Math.floor(rank));
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+}

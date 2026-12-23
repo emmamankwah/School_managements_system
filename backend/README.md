@@ -48,8 +48,10 @@ All seeded accounts share the development password **`EduPulse@2026`**:
 - `GET|POST /api/v1/users`, `GET|PATCH|DELETE /api/v1/users/:id` (Headmaster-only user provisioning & role management)
 - `GET|POST /api/v1/students`, `GET|PATCH|DELETE /api/v1/students/:id`
 - `GET|POST /api/v1/teachers`, `GET|PATCH|DELETE /api/v1/teachers/:id`
-- `GET|POST /api/v1/attendance`, `PATCH|DELETE /api/v1/attendance/:id`
-- `GET|POST /api/v1/results`, `PATCH|DELETE /api/v1/results/:id`
+- `GET|POST /api/v1/attendance`, `POST /api/v1/attendance/bulk`, `PATCH|DELETE /api/v1/attendance/:id`
+- `GET|POST /api/v1/results`, `POST /api/v1/results/bulk`, `PATCH|DELETE /api/v1/results/:id`
+- `GET|POST /api/v1/academics/classes`, `PATCH|DELETE /api/v1/academics/classes/:id`, `GET|POST /api/v1/academics/subjects`, `DELETE /api/v1/academics/subjects/:id`, `GET|POST /api/v1/academics/timetable`, `DELETE /api/v1/academics/timetable/:id`
+- `GET /api/v1/academics/report-cards`, `POST /api/v1/academics/promote`, `GET|POST /api/v1/academics/assignments`, `PATCH|DELETE /api/v1/academics/assignments/:id`, `GET|POST /api/v1/academics/assignments/:id/submissions`
 - `GET|POST /api/v1/fees`, `PATCH|DELETE /api/v1/fees/:id`
 - `GET|POST /api/v1/payments`, `PATCH|DELETE /api/v1/payments/:id`, `POST /api/v1/payments/webhooks/paystack`
 - `GET|POST /api/v1/announcements`, `PATCH|DELETE /api/v1/announcements/:id`

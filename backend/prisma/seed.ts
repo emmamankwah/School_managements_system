@@ -1,7 +1,9 @@
 import {
   AnnouncementStatus,
+  AssignmentStatus,
   AttendanceStatus,
   CalendarEventType,
+  DayOfWeek,
   FeeStatus,
   GradeLetter,
   PaymentMethod,
@@ -495,6 +497,108 @@ async function main() {
         audience: c.audience,
         createdByUserId: headmaster.id,
       },
+    });
+  }
+
+  // 10. Seed Classrooms, Subjects, Weekly Timetable & Sample Assignments
+  const classroomsSeed = [
+    { name: 'Primary 6', level: 'Primary', room: 'Block A · Rm 6', capacity: 35, classTeacherName: 'Abena Boateng' },
+    { name: 'JHS 1', level: 'JHS', room: 'Block B · Rm 1', capacity: 40, classTeacherName: 'Kojo Appiah' },
+    { name: 'JHS 2', level: 'JHS', room: 'Block B · Rm 2', capacity: 40, classTeacherName: 'Esi Addo' },
+    { name: 'JHS 3', level: 'JHS', room: 'Block B · Rm 3', capacity: 38, classTeacherName: 'Yaw Mensah' },
+  ];
+
+  for (const cls of classroomsSeed) {
+    await prisma.classroom.upsert({
+      where: { schoolId_name: { schoolId: school.id, name: cls.name } },
+      update: {},
+      create: {
+        schoolId: school.id,
+        ...cls,
+        academicYear: '2026/27',
+      },
+    });
+  }
+
+  const subjectsSeed = [
+    { code: 'MTH', name: 'Mathematics', department: 'STEM', isCore: true },
+    { code: 'ENG', name: 'English Language', department: 'Languages', isCore: true },
+    { code: 'SCI', name: 'Integrated Science', department: 'STEM', isCore: true },
+    { code: 'SOC', name: 'Social Studies', department: 'Humanities', isCore: true },
+    { code: 'ICT', name: 'Computing', department: 'STEM', isCore: false },
+  ];
+
+  for (const sub of subjectsSeed) {
+    await prisma.subject.upsert({
+      where: { schoolId_code: { schoolId: school.id, code: sub.code } },
+      update: {},
+      create: {
+        schoolId: school.id,
+        ...sub,
+      },
+    });
+  }
+
+  const timetableSeed = [
+    { className: 'JHS 2', dayOfWeek: DayOfWeek.MONDAY, startTime: '08:00', endTime: '09:00', subjectName: 'Mathematics', teacherName: 'Esi Addo', room: 'Block B · Rm 2' },
+    { className: 'JHS 2', dayOfWeek: DayOfWeek.MONDAY, startTime: '09:15', endTime: '10:15', subjectName: 'English Language', teacherName: 'Kojo Appiah', room: 'Block B · Rm 2' },
+    { className: 'JHS 2', dayOfWeek: DayOfWeek.TUESDAY, startTime: '08:00', endTime: '09:00', subjectName: 'Integrated Science', teacherName: 'Yaw Mensah', room: 'Science Lab 1' },
+    { className: 'JHS 2', dayOfWeek: DayOfWeek.TUESDAY, startTime: '10:30', endTime: '11:30', subjectName: 'Social Studies', teacherName: 'Abena Boateng', room: 'Block B · Rm 2' },
+    { className: 'JHS 2', dayOfWeek: DayOfWeek.WEDNESDAY, startTime: '08:00', endTime: '09:00', subjectName: 'Mathematics', teacherName: 'Esi Addo', room: 'Block B · Rm 2' },
+    { className: 'JHS 2', dayOfWeek: DayOfWeek.WEDNESDAY, startTime: '11:30', endTime: '12:30', subjectName: 'Computing', teacherName: 'Esi Addo', room: 'ICT Lab' },
+    { className: 'JHS 2', dayOfWeek: DayOfWeek.THURSDAY, startTime: '08:00', endTime: '09:00', subjectName: 'English Language', teacherName: 'Kojo Appiah', room: 'Block B · Rm 2' },
+    { className: 'JHS 2', dayOfWeek: DayOfWeek.THURSDAY, startTime: '09:15', endTime: '10:15', subjectName: 'Integrated Science', teacherName: 'Yaw Mensah', room: 'Science Lab 1' },
+    { className: 'JHS 2', dayOfWeek: DayOfWeek.FRIDAY, startTime: '08:00', endTime: '09:00', subjectName: 'Social Studies', teacherName: 'Abena Boateng', room: 'Block B · Rm 2' },
+    { className: 'JHS 2', dayOfWeek: DayOfWeek.FRIDAY, startTime: '09:15', endTime: '10:15', subjectName: 'Mathematics', teacherName: 'Esi Addo', room: 'Block B · Rm 2' },
+  ];
+
+  for (const slot of timetableSeed) {
+    await prisma.timetableSlot.upsert({
+      where: {
+        schoolId_className_dayOfWeek_startTime: {
+          schoolId: school.id,
+          className: slot.className,
+          dayOfWeek: slot.dayOfWeek,
+          startTime: slot.startTime,
+        },
+      },
+      update: {},
+      create: {
+        schoolId: school.id,
+        ...slot,
+      },
+    });
+  }
+
+  const existingAssignmentCount = await prisma.assignment.count({ where: { schoolId: school.id } });
+  if (existingAssignmentCount === 0) {
+    await prisma.assignment.createMany({
+      data: [
+        {
+          schoolId: school.id,
+          title: 'Linear Equations & Word Problems Set 4',
+          subject: 'Mathematics',
+          className: 'JHS 2',
+          term: 'Term 1',
+          description: 'Solve questions 1–10 on simultaneous equations and show all working clearly.',
+          dueDate: new Date('2026-12-30T17:00:00.000Z'),
+          maxScore: 20,
+          status: AssignmentStatus.OPEN,
+          createdByUserId: teacherUser.id,
+        },
+        {
+          schoolId: school.id,
+          title: 'Photosynthesis & Plant Transport Lab Summary',
+          subject: 'Integrated Science',
+          className: 'JHS 2',
+          term: 'Term 1',
+          description: 'Write a 300-word summary explaining xylem and phloem transport with diagrams.',
+          dueDate: new Date('2027-01-05T17:00:00.000Z'),
+          maxScore: 25,
+          status: AssignmentStatus.OPEN,
+          createdByUserId: teacherUser.id,
+        },
+      ],
     });
   }
 

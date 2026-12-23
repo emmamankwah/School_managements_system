@@ -87,6 +87,26 @@ enum OtpPurpose {
   PASSWORD_RESET
 }
 
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+}
+
+enum AssignmentStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  GRADED
+  LATE
+}
+
 model School {
   id              String   @id @default(cuid())
   institutionCode String   @unique
@@ -115,6 +135,10 @@ model School {
   calendarEvents  CalendarEvent[]
   reportSnapshots ReportSnapshot[]
   settingsAudits  SettingsAuditLog[]
+  classrooms      Classroom[]
+  subjects        Subject[]
+  timetableSlots  TimetableSlot[]
+  assignments     Assignment[]
 }
 
 model SchoolSettings {
@@ -183,6 +207,7 @@ model User {
   settingsAudits    SettingsAuditLog[]   @relation("SettingsAuditActor")
   passwordResets    PasswordResetToken[]
   emailOtps         EmailOtp[]
+  assignments       Assignment[]       @relation("AssignmentCreator")
 
   @@unique([schoolId, email])
   @@index([schoolId, role])
@@ -208,6 +233,7 @@ model Student {
   results       Result[]
   feeInvoices   FeeInvoice[]
   payments      Payment[]
+  submissions   AssignmentSubmission[]
 
   @@unique([schoolId, studentCode])
   @@index([schoolId, className])
@@ -448,4 +474,101 @@ model EmailOtp {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, purpose, expiresAt])
+}
+
+model Classroom {
+  id               String   @id @default(cuid())
+  schoolId         String
+  name             String
+  level            String   @default("JHS")
+  room             String   @default("")
+  capacity         Int      @default(40)
+  classTeacherName String   @default("")
+  academicYear     String   @default("2026/27")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, name])
+  @@index([schoolId, level])
+}
+
+model Subject {
+  id         String   @id @default(cuid())
+  schoolId   String
+  code       String
+  name       String
+  department String   @default("General")
+  isCore     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, code])
+  @@unique([schoolId, name])
+}
+
+model TimetableSlot {
+  id          String    @id @default(cuid())
+  schoolId    String
+  className   String
+  dayOfWeek   DayOfWeek
+  startTime   String
+  endTime     String
+  subjectName String
+  teacherName String    @default("")
+  room        String    @default("")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, className, dayOfWeek, startTime])
+  @@index([schoolId, className, dayOfWeek])
+}
+
+model Assignment {
+  id              String           @id @default(cuid())
+  schoolId        String
+  title           String
+  subject         String
+  className       String
+  term            String           @default("Term 1")
+  description     String           @default("")
+  dueDate         DateTime
+  maxScore        Int              @default(20)
+  attachmentUrl   String?
+  status          AssignmentStatus @default(OPEN)
+  createdByUserId String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  school      School                 @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  createdBy   User?                  @relation("AssignmentCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  submissions AssignmentSubmission[]
+
+  @@index([schoolId, className, status])
+  @@index([schoolId, dueDate])
+}
+
+model AssignmentSubmission {
+  id            String           @id @default(cuid())
+  assignmentId  String
+  studentId     String
+  content       String
+  attachmentUrl String?
+  score         Float?
+  feedback      String?
+  status        SubmissionStatus @default(SUBMITTED)
+  submittedAt   DateTime         @default(now())
+  gradedAt      DateTime?
+  updatedAt     DateTime         @updatedAt
+
+  assignment Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId])
 }
