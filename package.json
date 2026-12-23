@@ -4,7 +4,9 @@
   "description": "ROT Ghana is a responsive, frontend-only **React 19 + TypeScript + Vite 6** web application for Ghanaian school administration. It provides a public marketing landing page, a universal portal sign-in flow, and five role-scoped portals (**Headmaster**, **Teacher**, **Student**, **Parent / Guardian**, and **Bursar**) covering enrolment, attendance, academic results, GHS fee billing, Mobile Money payments, calendar events, announcements, **Reports & Analytics**, and **School Settings**.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node tests/run-all.mjs",
+    "test:live": "node tests/run-all.mjs --live",
+    "test:all": "node tests/run-all.mjs --all"
   },
   "repository": {
     "type": "git",
