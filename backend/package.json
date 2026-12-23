@@ -17,7 +17,7 @@
     "prisma:studio": "prisma studio"
   },
   "dependencies": {
-    "@prisma/client": "^6.5.0",
+    "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.2",
     "ioredis": "^6.2.0",
     "jose": "^6.0.10",
