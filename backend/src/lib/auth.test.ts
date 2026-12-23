@@ -7,13 +7,16 @@ import {
   clearAuthCookies,
   extractBearerToken,
   extractRefreshToken,
+  generateOtpCode,
   generatePasswordResetToken,
+  hashOtpCode,
   hashPasswordResetToken,
   hashRefreshToken,
   issueTokenPair,
   REFRESH_COOKIE_NAME,
   setAuthCookies,
   verifyAccessToken,
+  verifyOtpCodeHash,
   verifyPasswordResetTokenHash,
   verifyRefreshToken,
   verifyRefreshTokenHash,
@@ -136,5 +139,17 @@ describe('auth JWT, refresh hashing, rate limiting & RBAC helpers', () => {
     clearAuthCookies(res);
     expect(res.cookies.get(ACCESS_COOKIE_NAME)?.maxAge).toBe(0);
     expect(res.cookies.get(REFRESH_COOKIE_NAME)?.maxAge).toBe(0);
+  });
+
+  it('generates 6-digit OTPs and binds HMAC-SHA256 hashes to user and purpose', () => {
+    const code = generateOtpCode();
+    expect(code).toMatch(/^\d{6}$/);
+
+    const hash = hashOtpCode('user-1', 'LOGIN', code);
+    expect(verifyOtpCodeHash('user-1', 'LOGIN', code, hash)).toBe(true);
+    expect(verifyOtpCodeHash('user-1', 'LOGIN', '000000' === code ? '111111' : '000000', hash)).toBe(false);
+    // Domain separation across user and purpose
+    expect(verifyOtpCodeHash('user-2', 'LOGIN', code, hash)).toBe(false);
+    expect(verifyOtpCodeHash('user-1', 'PASSWORD_RESET', code, hash)).toBe(false);
   });
 });

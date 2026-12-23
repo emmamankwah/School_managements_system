@@ -1,4 +1,4 @@
-import { PaymentMethod, Role } from '@prisma/client';
+import { OtpPurpose, PaymentMethod, Role } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import { parsePagination } from './http';
 import {
@@ -6,9 +6,11 @@ import {
   createUserSchema,
   forgotPasswordSchema,
   registerSchoolSchema,
+  requestOtpSchema,
   resetPasswordSchema,
   updateSettingsSchema,
   updateUserSchema,
+  verifyOtpSchema,
 } from './validators';
 
 describe('validators & pagination', () => {
@@ -129,6 +131,31 @@ describe('validators & pagination', () => {
       resetPasswordSchema.parse({
         token: 'too-short',
         newPassword: 'short',
+      }),
+    ).toThrow();
+  });
+
+  it('validates OTP request and 6-digit verification payloads', () => {
+    const parsedReq = requestOtpSchema.parse({
+      institutionCode: 'adom.edupulse.gh',
+      email: 'headmaster@adom.edupulse.gh',
+    });
+    expect(parsedReq.purpose).toBe(OtpPurpose.LOGIN);
+
+    expect(() =>
+      verifyOtpSchema.parse({
+        institutionCode: 'adom.edupulse.gh',
+        email: 'headmaster@adom.edupulse.gh',
+        code: '482910',
+        purpose: OtpPurpose.PASSWORD_RESET,
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      verifyOtpSchema.parse({
+        institutionCode: 'adom.edupulse.gh',
+        email: 'headmaster@adom.edupulse.gh',
+        code: '12ab56',
       }),
     ).toThrow();
   });
