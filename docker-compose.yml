@@ -45,6 +45,8 @@ services:
       SMTP_FROM: ${SMTP_FROM:-EduPulse Ghana <no-reply@edupulse.gh>}
     ports:
       - "${BACKEND_PORT:-4000}:4000"
+    volumes:
+      - edupulse_uploads:/app/uploads
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/api/v1/health || exit 1"]
       interval: 15s
@@ -75,3 +77,4 @@ services:
 
 volumes:
   edupulse_pgdata:
+  edupulse_uploads:

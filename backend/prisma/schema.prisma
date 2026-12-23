@@ -107,6 +107,15 @@ enum SubmissionStatus {
   LATE
 }
 
+enum MediaCategory {
+  SCHOOL_LOGO
+  STUDENT_PHOTO
+  TEACHER_PHOTO
+  ASSIGNMENT_FILE
+  SUBMISSION_FILE
+  DOCUMENT
+}
+
 model School {
   id              String   @id @default(cuid())
   institutionCode String   @unique
@@ -118,6 +127,7 @@ model School {
   headmasterName  String
   bursarName      String
   brandColor      String       @default("#3177df")
+  logoUrl         String?
   status          SchoolStatus @default(ACTIVE)
   suspendedReason String?
   createdAt       DateTime     @default(now())
@@ -139,6 +149,7 @@ model School {
   subjects        Subject[]
   timetableSlots  TimetableSlot[]
   assignments     Assignment[]
+  mediaAssets     MediaAsset[]
 }
 
 model SchoolSettings {
@@ -208,6 +219,7 @@ model User {
   passwordResets    PasswordResetToken[]
   emailOtps         EmailOtp[]
   assignments       Assignment[]       @relation("AssignmentCreator")
+  uploadedMedia     MediaAsset[]       @relation("MediaUploader")
 
   @@unique([schoolId, email])
   @@index([schoolId, role])
@@ -222,6 +234,7 @@ model Student {
   className     String
   guardianName  String
   guardianPhone String
+  photoUrl      String?
   status        RecordStatus @default(ACTIVE)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
@@ -263,6 +276,7 @@ model Teacher {
   subject     String
   className   String
   phone       String
+  photoUrl    String?
   status      RecordStatus @default(ACTIVE)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
@@ -571,4 +585,21 @@ model AssignmentSubmission {
 
   @@unique([assignmentId, studentId])
   @@index([studentId])
+}
+
+model MediaAsset {
+  id               String        @id @default(cuid())
+  schoolId         String
+  uploadedByUserId String?
+  category         MediaCategory
+  originalName     String
+  mimeType         String
+  sizeBytes        Int
+  storagePath      String
+  createdAt        DateTime      @default(now())
+
+  school     School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  uploadedBy User?  @relation("MediaUploader", fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, category])
 }

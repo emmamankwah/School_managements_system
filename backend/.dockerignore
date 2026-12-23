@@ -12,3 +12,4 @@ coverage
 .gitignore
 Dockerfile
 docker-compose.yml
+uploads
