@@ -20,6 +20,7 @@ import {
   getStoredSession,
   loginWithBackend,
   logoutFromBackend,
+  subscribeAuthExpired,
   type AuthUserSummary,
 } from './apiClient';
 import { DEFAULT_SETTINGS, NAV_BY_ROLE, PAGE_TO_SLUG, SLUG_TO_PAGE } from './data';
@@ -115,6 +116,15 @@ function RootLayout() {
     },
     [showToast],
   );
+
+  // Subscribe to expired/revoked backend sessions so UI never shows stale Live API state
+  useEffect(() => {
+    return subscribeAuthExpired(() => {
+      setAuthUser(null);
+      void queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
+      showToast('Your session expired. Please sign in again.', 'warning');
+    });
+  }, [queryClient, showToast]);
 
   // Verify existing JWT session against backend on mount and refresh live data
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth';
+import { NO_STORE_HEADERS, requireAuth } from '@/lib/auth';
 import { handleRoute } from '@/lib/http';
 import { prisma } from '@/lib/prisma';
 
@@ -10,6 +10,6 @@ export async function POST(req: NextRequest) {
       where: { id: user.userId },
       data: { refreshTokenHash: null },
     });
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true }, { headers: NO_STORE_HEADERS });
   });
 }

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireAuth } from '@/lib/auth';
+import { NO_STORE_HEADERS, requireAuth } from '@/lib/auth';
 import { ApiError, handleRoute } from '@/lib/http';
 import { prisma } from '@/lib/prisma';
 
@@ -27,6 +27,6 @@ export async function GET(req: NextRequest) {
       },
     });
     if (!user) throw new ApiError(401, 'User account not found.');
-    return NextResponse.json(user);
+    return NextResponse.json(user, { headers: NO_STORE_HEADERS });
   });
 }

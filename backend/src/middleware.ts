@@ -7,22 +7,30 @@ const ALLOWED_ORIGINS = (
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-function resolveCorsOrigin(requestOrigin: string | null): string | null {
-  if (!requestOrigin) return ALLOWED_ORIGINS[0] ?? null;
-  if (ALLOWED_ORIGINS.includes('*') || ALLOWED_ORIGINS.includes(requestOrigin)) {
-    return requestOrigin;
+function resolveCorsOrigin(requestOrigin: string | null): {
+  origin: string | null;
+  allowCredentials: boolean;
+} {
+  if (!requestOrigin) return { origin: null, allowCredentials: false };
+  if (ALLOWED_ORIGINS.includes(requestOrigin)) {
+    return { origin: requestOrigin, allowCredentials: true };
   }
-  return null;
+  if (ALLOWED_ORIGINS.includes('*')) {
+    return { origin: '*', allowCredentials: false };
+  }
+  return { origin: null, allowCredentials: false };
 }
 
 export function middleware(req: NextRequest) {
-  const origin = resolveCorsOrigin(req.headers.get('origin'));
+  const { origin, allowCredentials } = resolveCorsOrigin(req.headers.get('origin'));
 
   if (req.method === 'OPTIONS') {
     const preflight = new NextResponse(null, { status: 204 });
     if (origin) {
       preflight.headers.set('Access-Control-Allow-Origin', origin);
-      preflight.headers.set('Access-Control-Allow-Credentials', 'true');
+      if (allowCredentials) {
+        preflight.headers.set('Access-Control-Allow-Credentials', 'true');
+      }
       preflight.headers.set('Access-Control-Allow-Methods', 'GET,POST,PATCH,PUT,DELETE,OPTIONS');
       preflight.headers.set(
         'Access-Control-Allow-Headers',
@@ -36,7 +44,9 @@ export function middleware(req: NextRequest) {
   const res = NextResponse.next();
   if (origin) {
     res.headers.set('Access-Control-Allow-Origin', origin);
-    res.headers.set('Access-Control-Allow-Credentials', 'true');
+    if (allowCredentials) {
+      res.headers.set('Access-Control-Allow-Credentials', 'true');
+    }
     res.headers.set('Vary', 'Origin');
   }
   res.headers.set('X-Content-Type-Options', 'nosniff');

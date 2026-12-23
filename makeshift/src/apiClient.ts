@@ -98,6 +98,20 @@ export function setStoredSession(session: AuthSession | null): void {
 }
 
 let refreshPromise: Promise<AuthSession | null> | null = null;
+const authExpiredListeners = new Set<() => void>();
+
+export function subscribeAuthExpired(listener: () => void): () => void {
+  authExpiredListeners.add(listener);
+  return () => {
+    authExpiredListeners.delete(listener);
+  };
+}
+
+function notifyAuthExpired(): void {
+  for (const listener of authExpiredListeners) {
+    listener();
+  }
+}
 
 async function refreshAccessToken(session: AuthSession): Promise<AuthSession | null> {
   if (refreshPromise) return refreshPromise;
@@ -111,11 +125,13 @@ async function refreshAccessToken(session: AuthSession): Promise<AuthSession | n
       });
       if (!response.ok) {
         setStoredSession(null);
+        notifyAuthExpired();
         return null;
       }
       const tokens = (await response.json()) as { accessToken: string; refreshToken: string };
+      const latest = getStoredSession() ?? session;
       const updated: AuthSession = {
-        ...session,
+        ...latest,
         accessToken: tokens.accessToken,
         refreshToken: tokens.refreshToken,
       };
@@ -239,7 +255,11 @@ export async function fetchCurrentUser(): Promise<AuthUserSummary | null> {
       schoolName: me.school.schoolName,
       brandColor: me.school.brandColor,
     };
-    setStoredSession({ ...session, user: updatedUser });
+    // Re-read stored session so rotated tokens from an automatic refresh are never overwritten
+    const latestSession = getStoredSession();
+    if (latestSession) {
+      setStoredSession({ ...latestSession, user: updatedUser });
+    }
     return updatedUser;
   } catch (err) {
     if (err instanceof ApiRequestError && err.status === 401) {

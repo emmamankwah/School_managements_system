@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTH_SESSION_KEY,
   backendRoleToUiRole,
+  fetchCurrentUser,
   getStoredSession,
   loginWithBackend,
   logoutFromBackend,
   setStoredSession,
+  subscribeAuthExpired,
   type AuthSession,
 } from '../../src/apiClient';
 import { loadDbFromBackend, saveRecordToBackend, saveSettingsToBackend } from '../../src/backendRepo';
@@ -243,5 +245,62 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
     const patchSettings = requests.find((r) => r.method === 'PATCH' && r.url.endsWith('/settings'));
     expect(patchSettings).toBeDefined();
     expect(JSON.parse(patchSettings!.body!).defaultTermFeePesewas).toBe(125000);
+  });
+
+  it('preserves rotated tokens during fetchCurrentUser() and notifies listeners when refresh fails', async () => {
+    setStoredSession({
+      accessToken: 'expired-access',
+      refreshToken: 'refresh-v1',
+      user: {
+        id: 'u-1',
+        email: 'headmaster@adom.edupulse.gh',
+        fullName: 'Dr. Ama Ofori',
+        role: 'HEADMASTER',
+        schoolId: 's-1',
+        institutionCode: 'adom.edupulse.gh',
+        schoolName: 'Adom Academy',
+      },
+    });
+
+    let meCalls = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) {
+        meCalls += 1;
+        if (meCalls === 1) return jsonResponse({ error: 'Expired' }, 401);
+        return jsonResponse({
+          id: 'u-1',
+          email: 'headmaster@adom.edupulse.gh',
+          fullName: 'Dr. Ama Ofori Updated',
+          role: 'HEADMASTER',
+          school: {
+            id: 's-1',
+            institutionCode: 'adom.edupulse.gh',
+            schoolName: 'Adom Academy',
+          },
+        });
+      }
+      if (url.endsWith('/auth/refresh')) {
+        return jsonResponse({ accessToken: 'fresh-access-v2', refreshToken: 'fresh-refresh-v2' });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const user = await fetchCurrentUser();
+    expect(user?.fullName).toBe('Dr. Ama Ofori Updated');
+    // Crucial: rotated tokens must NOT be overwritten by the stale pre-refresh session!
+    expect(getStoredSession()?.accessToken).toBe('fresh-access-v2');
+    expect(getStoredSession()?.refreshToken).toBe('fresh-refresh-v2');
+
+    // Now simulate failed refresh -> notifies authExpired listeners and clears session
+    const expiredSpy = vi.fn();
+    const unsub = subscribeAuthExpired(expiredSpy);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ error: 'Revoked' }, 401));
+
+    const result = await fetchCurrentUser();
+    expect(result).toBeNull();
+    expect(getStoredSession()).toBeNull();
+    expect(expiredSpy).toHaveBeenCalledTimes(1);
+    unsub();
   });
 });

@@ -19,6 +19,14 @@ export const refreshSchema = z.object({
   refreshToken: z.string().min(1),
 });
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(6),
+  newPassword: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long.')
+    .max(128, 'Password must be at most 128 characters long.'),
+});
+
 export const createStudentSchema = z.object({
   studentCode: z.string().trim().min(1).optional(),
   fullName: z.string().trim().min(1),

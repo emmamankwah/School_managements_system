@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Role } from '@prisma/client';
 import { SignJWT, jwtVerify } from 'jose';
 import type { NextRequest } from 'next/server';
@@ -20,15 +21,52 @@ export interface JwtClaims {
   email: string;
   fullName: string;
   role: Role;
+  jti?: string;
+}
+
+export const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate',
+  Pragma: 'no-cache',
+} as const;
+
+const DEV_ACCESS_FALLBACK = 'dev-access-secret-change-me-32chars';
+const DEV_REFRESH_FALLBACK = 'dev-refresh-secret-change-me-32chars';
+
+function getRawSecret(envVar: 'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET', fallback: string): string {
+  const configured = process.env[envVar]?.trim();
+  if (process.env.NODE_ENV === 'production') {
+    if (!configured || configured.length < 32 || configured.startsWith('change-me')) {
+      throw new Error(`${envVar} must be set to a strong secret (>= 32 chars) in production.`);
+    }
+    return configured;
+  }
+  return configured || fallback;
 }
 
 function getSecretKey(envVar: 'JWT_ACCESS_SECRET' | 'JWT_REFRESH_SECRET', fallback: string): Uint8Array {
-  return new TextEncoder().encode(process.env[envVar] || fallback);
+  return new TextEncoder().encode(getRawSecret(envVar, fallback));
+}
+
+/**
+ * Computes a full-length HMAC-SHA256 digest of a refresh token.
+ * Avoids bcrypt's 72-byte truncation limit which otherwise breaks JWT rotation verification.
+ */
+export function hashRefreshToken(token: string): string {
+  const secret = getRawSecret('JWT_REFRESH_SECRET', DEV_REFRESH_FALLBACK);
+  return crypto.createHmac('sha256', secret).update(token).digest('hex');
+}
+
+export function verifyRefreshTokenHash(token: string, storedHash: string): boolean {
+  const expected = hashRefreshToken(token);
+  const a = Buffer.from(expected, 'utf8');
+  const b = Buffer.from(storedHash, 'utf8');
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
 }
 
 export async function issueTokenPair(claims: JwtClaims) {
-  const accessSecret = getSecretKey('JWT_ACCESS_SECRET', 'dev-access-secret-change-me-32chars');
-  const refreshSecret = getSecretKey('JWT_REFRESH_SECRET', 'dev-refresh-secret-change-me-32chars');
+  const accessSecret = getSecretKey('JWT_ACCESS_SECRET', DEV_ACCESS_FALLBACK);
+  const refreshSecret = getSecretKey('JWT_REFRESH_SECRET', DEV_REFRESH_FALLBACK);
   const accessExp = process.env.JWT_ACCESS_EXPIRES_IN || '15m';
   const refreshExp = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
 
@@ -39,9 +77,11 @@ export async function issueTokenPair(claims: JwtClaims) {
       email: claims.email,
       fullName: claims.fullName,
       role: claims.role,
+      tokenType: 'access',
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(claims.sub)
+      .setJti(crypto.randomUUID())
       .setIssuedAt()
       .setExpirationTime(accessExp)
       .sign(accessSecret),
@@ -51,9 +91,11 @@ export async function issueTokenPair(claims: JwtClaims) {
       email: claims.email,
       fullName: claims.fullName,
       role: claims.role,
+      tokenType: 'refresh',
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setSubject(claims.sub)
+      .setJti(crypto.randomUUID())
       .setIssuedAt()
       .setExpirationTime(refreshExp)
       .sign(refreshSecret),
@@ -63,10 +105,10 @@ export async function issueTokenPair(claims: JwtClaims) {
 }
 
 export async function verifyAccessToken(token: string): Promise<JwtClaims> {
-  const secret = getSecretKey('JWT_ACCESS_SECRET', 'dev-access-secret-change-me-32chars');
+  const secret = getSecretKey('JWT_ACCESS_SECRET', DEV_ACCESS_FALLBACK);
   try {
-    const { payload } = await jwtVerify(token, secret);
-    if (!payload.sub || !payload.schoolId || !payload.role) {
+    const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] });
+    if (!payload.sub || !payload.schoolId || !payload.role || payload.tokenType !== 'access') {
       throw new ApiError(401, 'Invalid access token payload.');
     }
     return {
@@ -76,6 +118,7 @@ export async function verifyAccessToken(token: string): Promise<JwtClaims> {
       email: String(payload.email ?? ''),
       fullName: String(payload.fullName ?? ''),
       role: payload.role as Role,
+      jti: payload.jti ? String(payload.jti) : undefined,
     };
   } catch (err) {
     if (err instanceof ApiError) throw err;
@@ -84,10 +127,10 @@ export async function verifyAccessToken(token: string): Promise<JwtClaims> {
 }
 
 export async function verifyRefreshToken(token: string): Promise<JwtClaims> {
-  const secret = getSecretKey('JWT_REFRESH_SECRET', 'dev-refresh-secret-change-me-32chars');
+  const secret = getSecretKey('JWT_REFRESH_SECRET', DEV_REFRESH_FALLBACK);
   try {
-    const { payload } = await jwtVerify(token, secret);
-    if (!payload.sub || !payload.schoolId || !payload.role) {
+    const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] });
+    if (!payload.sub || !payload.schoolId || !payload.role || payload.tokenType !== 'refresh') {
       throw new ApiError(401, 'Invalid refresh token payload.');
     }
     return {
@@ -97,6 +140,7 @@ export async function verifyRefreshToken(token: string): Promise<JwtClaims> {
       email: String(payload.email ?? ''),
       fullName: String(payload.fullName ?? ''),
       role: payload.role as Role,
+      jti: payload.jti ? String(payload.jti) : undefined,
     };
   } catch (err) {
     if (err instanceof ApiError) throw err;
@@ -138,11 +182,12 @@ export async function requireAuth(
       fullName: true,
       role: true,
       isActive: true,
+      refreshTokenHash: true,
       school: { select: { institutionCode: true } },
     },
   });
 
-  if (!user || !user.isActive || user.schoolId !== claims.schoolId) {
+  if (!user || !user.isActive || user.schoolId !== claims.schoolId || !user.refreshTokenHash) {
     throw new ApiError(401, 'Session is no longer valid.');
   }
 

@@ -75,9 +75,18 @@ export async function handleRoute(fn: () => Promise<NextResponse>): Promise<Next
     return await fn();
   } catch (err) {
     if (err instanceof ApiError) {
+      const headers: Record<string, string> = {};
+      if (
+        err.statusCode === 429 &&
+        err.details &&
+        typeof err.details === 'object' &&
+        'retryAfterSec' in err.details
+      ) {
+        headers['Retry-After'] = String((err.details as { retryAfterSec: number }).retryAfterSec);
+      }
       return NextResponse.json(
         { error: err.message, ...(err.details !== undefined && { details: err.details }) },
-        { status: err.statusCode },
+        { status: err.statusCode, headers },
       );
     }
 
