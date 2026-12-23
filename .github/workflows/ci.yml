@@ -1,0 +1,137 @@
+name: CI — Build, Test & Docker Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Next.js + Prisma + PostgreSQL)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: edupulse
+          POSTGRES_PASSWORD: edupulse_ci_password
+          POSTGRES_DB: edupulse_ci_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U edupulse -d edupulse_ci_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://edupulse:edupulse_ci_password@localhost:5432/edupulse_ci_db?schema=public
+      JWT_ACCESS_SECRET: ci-access-secret-key-at-least-32-characters-long
+      JWT_REFRESH_SECRET: ci-refresh-secret-key-at-least-32-characters-long
+      CORS_ORIGIN: http://localhost:5173
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Validate Prisma schema & generate client
+        run: |
+          npm run prisma:validate
+          npm run prisma:generate
+
+      - name: Deploy migrations & seed test database
+        run: |
+          npm run prisma:deploy
+          npm run prisma:seed
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run backend unit tests
+        run: npm test
+
+      - name: Build production Next.js bundle
+        env:
+          NODE_ENV: production
+        run: npm run build
+
+  frontend:
+    name: Frontend (React 19 + Vite + Vitest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: makeshift
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: makeshift/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run frontend unit tests
+        run: npm test
+
+      - name: Build production Vite bundle
+        env:
+          VITE_API_BASE_URL: /api/v1
+          VITE_REQUIRE_AUTH: "true"
+        run: npm run build
+
+  docker-build-check:
+    name: Docker Build Verification
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Verify backend Dockerfile builds
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: false
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Verify frontend Dockerfile builds
+        uses: docker/build-push-action@v6
+        with:
+          context: ./makeshift
+          file: ./makeshift/Dockerfile
+          push: false
+          build-args: |
+            VITE_API_BASE_URL=/api/v1
+            VITE_REQUIRE_AUTH=true
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
