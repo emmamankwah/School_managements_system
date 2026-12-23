@@ -33,6 +33,7 @@ import { DB_QUERY_KEY, useSchoolDbQuery, type StorageErrorHandler } from './quer
 import LandingPage from './components/LandingPage';
 import LoginPage, { type LoginCredentials } from './components/LoginPage';
 import AdminDashboardPage from './components/AdminDashboardPage';
+import AcademicsPage from './components/AcademicsPage';
 import OtpRequestPage, { type OtpFlowDraft } from './components/OtpRequestPage';
 import OtpVerifyPage from './components/OtpVerifyPage';
 import PortalShell from './components/PortalShell';
@@ -759,6 +760,7 @@ function PortalSectionRoute() {
     setHasUnsavedSettings,
   } = useAppContext();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const page = SLUG_TO_PAGE[section.toLowerCase()];
 
@@ -766,9 +768,30 @@ function PortalSectionRoute() {
     return <Navigate to="/portal" replace />;
   }
 
+  const allowed = NAV_BY_ROLE[role] || [];
+  if (!allowed.includes(page)) {
+    return <Navigate to="/portal" replace />;
+  }
+
   const backToOverview = () => {
     void navigate({ to: '/portal' });
   };
+
+  if (page === 'Academics') {
+    return (
+      <AcademicsPage
+        role={role}
+        authUser={authUser}
+        db={db}
+        settings={settings}
+        showToast={showToast}
+        onRefreshDb={async () => {
+          await queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
+        }}
+        onBackToOverview={backToOverview}
+      />
+    );
+  }
 
   if (page === 'Reports') {
     return (
@@ -806,11 +829,6 @@ function PortalSectionRoute() {
         onBackToOverview={backToOverview}
       />
     );
-  }
-
-  const allowed = NAV_BY_ROLE[role] || [];
-  if (!allowed.includes(page)) {
-    return <Navigate to="/portal" replace />;
   }
 
   return (
