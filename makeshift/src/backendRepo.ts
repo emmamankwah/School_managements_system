@@ -57,6 +57,7 @@ interface BackendStudent {
   className: string;
   guardianName: string;
   guardianPhone: string;
+  photoUrl?: string | null;
   status: string;
 }
 
@@ -67,6 +68,7 @@ interface BackendTeacher {
   subject: string;
   className: string;
   phone: string;
+  photoUrl?: string | null;
   status: string;
 }
 
@@ -147,6 +149,7 @@ interface BackendSettingsPayload {
     headmasterName: string;
     bursarName: string;
     brandColor: string;
+    logoUrl?: string | null;
   };
   settings: {
     academicYear: string;
@@ -362,6 +365,7 @@ function mapSettingsFromBackend(payload: BackendSettingsPayload): SchoolSettings
       headmasterName: p.headmasterName || DEFAULT_SETTINGS.profile.headmasterName,
       bursarName: p.bursarName || DEFAULT_SETTINGS.profile.bursarName,
       brandColor: p.brandColor || DEFAULT_SETTINGS.profile.brandColor,
+      logoUrl: p.logoUrl ?? null,
     },
     academic: {
       academicYear: s.academicYear,
@@ -503,6 +507,7 @@ export async function loadDbFromBackend(): Promise<EduPulseDb> {
       phone: s.guardianPhone,
       attendance: `${pct}%`,
       status: mapRecordStatusFromBackend(s.status),
+      photoUrl: s.photoUrl ?? null,
     };
   });
 
@@ -515,6 +520,7 @@ export async function loadDbFromBackend(): Promise<EduPulseDb> {
       class: t.className,
       phone: t.phone,
       status: mapRecordStatusFromBackend(t.status),
+      photoUrl: t.photoUrl ?? null,
     };
   });
 

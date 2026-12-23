@@ -73,6 +73,7 @@ export interface StudentRecord {
   phone: string;
   attendance: string;
   status: string;
+  photoUrl?: string | null;
 }
 
 export interface TeacherRecord {
@@ -82,6 +83,7 @@ export interface TeacherRecord {
   class: string;
   phone: string;
   status: string;
+  photoUrl?: string | null;
 }
 
 export interface AttendanceRecord {
@@ -166,6 +168,7 @@ export interface ProfileSettings {
   headmasterName: string;
   bursarName: string;
   brandColor: string;
+  logoUrl?: string | null;
 }
 
 export interface GradeThresholds {

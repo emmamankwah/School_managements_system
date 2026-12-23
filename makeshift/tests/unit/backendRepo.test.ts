@@ -23,6 +23,7 @@ import {
   fetchTimetable,
   getStoredSession,
   gradeStudentSubmission,
+  importCsvToBackend,
   isAuthOtpChallenge,
   loginWithBackend,
   logoutFromBackend,
@@ -31,6 +32,7 @@ import {
   requestEmailOtp,
   requestPasswordReset,
   resetPasswordWithToken,
+  resolveMediaUrl,
   setStoredSession,
   submitBulkAttendance,
   submitBulkResults,
@@ -39,6 +41,7 @@ import {
   updateAdminSchool,
   updateAdminUser,
   updateManagedUser,
+  uploadMediaFile,
   verifyEmailOtp,
   type AuthSession,
 } from '../../src/apiClient';
@@ -792,5 +795,80 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
     const graded = await gradeStudentSubmission(asg.id, { studentId: 'stu-1', score: 18, feedback: 'Great' });
     expect(graded.score).toBe(18);
     expect(fetchMock).toHaveBeenCalledTimes(14);
+  });
+
+  it('uploads multipart media files, resolves media URLs, and runs CSV dry-run + commit imports', async () => {
+    setStoredSession({
+      accessToken: 'hm-access',
+      refreshToken: 'hm-refresh',
+      user: {
+        id: 'u-1',
+        email: 'headmaster@adom.edupulse.gh',
+        fullName: 'Dr. Ama Ofori',
+        role: 'HEADMASTER',
+        schoolId: 's-1',
+        institutionCode: 'adom.edupulse.gh',
+        schoolName: 'Adom Academy',
+      },
+    });
+
+    expect(resolveMediaUrl('/api/v1/media/asset-1')).toContain('/media/asset-1');
+    expect(resolveMediaUrl('https://cdn.example.com/logo.png')).toBe('https://cdn.example.com/logo.png');
+    expect(resolveMediaUrl(null)).toBeNull();
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      expect(init?.credentials).toBe('include');
+      if (url.endsWith('/media/upload')) {
+        expect(init?.body).toBeInstanceOf(FormData);
+        return jsonResponse(
+          {
+            id: 'asset-1',
+            url: '/api/v1/media/asset-1',
+            category: 'SCHOOL_LOGO',
+            originalName: 'logo.png',
+            mimeType: 'image/png',
+            sizeBytes: 128,
+            createdAt: '2026-12-23T03:00:00.000Z',
+          },
+          201,
+        );
+      }
+      if (url.endsWith('/import/csv')) {
+        const body = JSON.parse(String(init?.body || '{}'));
+        if (body.dryRun) {
+          return jsonResponse({
+            dryRun: true,
+            target: 'students',
+            totalRows: 2,
+            validCount: 2,
+            errorCount: 0,
+            errors: [],
+            preview: [{ studentCode: 'EP-10', fullName: 'Kofi Mensah' }],
+          });
+        }
+        return jsonResponse({ dryRun: false, target: 'students', importedCount: 2, errorCount: 0, errors: [] }, 201);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' });
+    const uploaded = await uploadMediaFile({ file, category: 'SCHOOL_LOGO' });
+    expect(uploaded.url).toBe('/api/v1/media/asset-1');
+
+    const dry = await importCsvToBackend({
+      target: 'students',
+      csvText: 'studentCode,fullName,className,guardianName,guardianPhone\nEP-10,Kofi Mensah,JHS 1,Ama Mensah,0240000000',
+      dryRun: true,
+    });
+    expect(dry.validCount).toBe(2);
+
+    const committed = await importCsvToBackend({
+      target: 'students',
+      csvText: 'studentCode,fullName,className,guardianName,guardianPhone\nEP-10,Kofi Mensah,JHS 1,Ama Mensah,0240000000',
+      dryRun: false,
+    });
+    expect(committed.importedCount).toBe(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });

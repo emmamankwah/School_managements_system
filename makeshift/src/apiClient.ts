@@ -726,6 +726,7 @@ export interface TerminalReportCard {
     contactEmail: string;
     headmasterName: string;
     brandColor: string;
+    logoUrl?: string | null;
     academicYear: string;
     caWeight: number;
     examWeight: number;
@@ -1000,6 +1001,165 @@ export async function gradeStudentSubmission(
   return apiFetch(`/academics/assignments/${assignmentId}/submissions`, {
     method: 'POST',
     body: JSON.stringify(input),
+  });
+}
+
+// =========================================================
+// Media Uploads & CSV Bulk Import API Helpers
+// =========================================================
+
+export type MediaCategory =
+  | 'SCHOOL_LOGO'
+  | 'STUDENT_PHOTO'
+  | 'TEACHER_PHOTO'
+  | 'ASSIGNMENT_FILE'
+  | 'SUBMISSION_FILE'
+  | 'DOCUMENT';
+
+export interface UploadedMediaAsset {
+  id: string;
+  url: string;
+  category: MediaCategory;
+  originalName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export type CsvImportTarget = 'students' | 'teachers' | 'results';
+
+export interface CsvImportDryRunResult {
+  dryRun: true;
+  target: CsvImportTarget;
+  totalRows: number;
+  validCount: number;
+  errorCount: number;
+  errors: Array<{ row: number; message: string }>;
+  preview: Array<Record<string, unknown>>;
+}
+
+export interface CsvImportCommitResult {
+  dryRun: false;
+  target: CsvImportTarget;
+  importedCount: number;
+  errorCount: number;
+  errors: Array<{ row: number; message: string }>;
+}
+
+/**
+ * Resolves a backend-relative media path (e.g. "/api/v1/media/abc") against API_BASE_URL
+ * so images/attachments load both in local dev (http://localhost:4000) and behind Nginx (/api/v1).
+ */
+export function resolveMediaUrl(url?: string | null): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('data:')) {
+    return trimmed;
+  }
+  if (trimmed.startsWith('/api/v1/')) {
+    return `${API_BASE_URL}${trimmed.slice('/api/v1'.length)}`;
+  }
+  return trimmed;
+}
+
+async function apiMultipartFetch<T>(path: string, formData: FormData): Promise<T> {
+  const session = getStoredSession();
+  const buildHeaders = (token?: string): HeadersInit =>
+    token ? { Authorization: `Bearer ${token}` } : {};
+
+  const url = `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`;
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: buildHeaders(session?.accessToken || undefined),
+      body: formData,
+    });
+  } catch (err) {
+    throw new ApiRequestError(
+      0,
+      err instanceof Error ? err.message : 'Unable to reach backend API server.',
+      true,
+    );
+  }
+
+  if (response.status === 401 && session) {
+    const refreshed = await refreshAccessToken(session);
+    if (refreshed) {
+      response = await fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+        headers: buildHeaders(refreshed.accessToken || undefined),
+        body: formData,
+      });
+    }
+  }
+
+  const contentType = response.headers.get('content-type') || '';
+  const payload = contentType.includes('application/json')
+    ? await response.json().catch(() => null)
+    : await response.text().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      (payload && typeof payload === 'object' && 'error' in payload && String(payload.error)) ||
+      `Upload failed with status ${response.status}`;
+    throw new ApiRequestError(response.status, message, false);
+  }
+
+  return payload as T;
+}
+
+export async function uploadMediaFile(input: {
+  file: File;
+  category: MediaCategory;
+  entityId?: string;
+}): Promise<UploadedMediaAsset> {
+  const form = new FormData();
+  form.append('file', input.file);
+  form.append('category', input.category);
+  if (input.entityId) {
+    form.append('entityId', input.entityId);
+  }
+  return apiMultipartFetch<UploadedMediaAsset>('/media/upload', form);
+}
+
+export async function importCsvToBackend(input: {
+  target: CsvImportTarget;
+  file?: File;
+  csvText?: string;
+  dryRun: true;
+}): Promise<CsvImportDryRunResult>;
+export async function importCsvToBackend(input: {
+  target: CsvImportTarget;
+  file?: File;
+  csvText?: string;
+  dryRun?: false;
+}): Promise<CsvImportCommitResult>;
+export async function importCsvToBackend(input: {
+  target: CsvImportTarget;
+  file?: File;
+  csvText?: string;
+  dryRun?: boolean;
+}): Promise<CsvImportDryRunResult | CsvImportCommitResult> {
+  if (input.file) {
+    const form = new FormData();
+    form.append('file', input.file);
+    form.append('target', input.target);
+    form.append('dryRun', String(Boolean(input.dryRun)));
+    return apiMultipartFetch<CsvImportDryRunResult | CsvImportCommitResult>('/import/csv', form);
+  }
+
+  return apiFetch<CsvImportDryRunResult | CsvImportCommitResult>('/import/csv', {
+    method: 'POST',
+    body: JSON.stringify({
+      target: input.target,
+      csvText: input.csvText || '',
+      dryRun: Boolean(input.dryRun),
+    }),
   });
 }
 
