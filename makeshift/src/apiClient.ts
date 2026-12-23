@@ -679,6 +679,330 @@ export async function updateAdminUser(
   });
 }
 
+// =========================================================
+// Academics & Classroom Workflows API Helpers
+// =========================================================
+
+export type DayOfWeek = 'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY';
+export type AssignmentStatus = 'DRAFT' | 'OPEN' | 'CLOSED';
+export type SubmissionStatus = 'SUBMITTED' | 'GRADED' | 'LATE';
+
+export interface ClassroomRecord {
+  id: string;
+  name: string;
+  level: string;
+  room: string;
+  capacity: number;
+  classTeacherName: string;
+  academicYear: string;
+  studentCount: number;
+}
+
+export interface SubjectRecord {
+  id: string;
+  code: string;
+  name: string;
+  department: string;
+  isCore: boolean;
+}
+
+export interface TimetableSlotRecord {
+  id: string;
+  className: string;
+  dayOfWeek: DayOfWeek;
+  startTime: string;
+  endTime: string;
+  subjectName: string;
+  teacherName: string;
+  room: string;
+}
+
+export interface TerminalReportCard {
+  school: {
+    schoolName: string;
+    location: string;
+    motto: string;
+    contactPhone: string;
+    contactEmail: string;
+    headmasterName: string;
+    brandColor: string;
+    academicYear: string;
+    caWeight: number;
+    examWeight: number;
+    thresholds: {
+      gradeAThreshold: number;
+      gradeBThreshold: number;
+      gradeCThreshold: number;
+      gradeDThreshold: number;
+    };
+  };
+  term: string;
+  student: {
+    id: string;
+    studentCode: string;
+    fullName: string;
+    className: string;
+    guardianName: string;
+    guardianPhone: string;
+    status: string;
+    classTeacherName: string;
+  };
+  summary: {
+    subjectCount: number;
+    totalMarks: number;
+    averageScore: number;
+    overallGrade: string;
+    overallRemark: string;
+    classRank: number;
+    classSize: number;
+    positionLabel: string;
+    headmasterRemark: string;
+  };
+  attendance: {
+    totalDays: number;
+    present: number;
+    absent: number;
+    late: number;
+    excused: number;
+    ratePercent: number;
+  };
+  subjects: Array<{
+    id: string;
+    subject: string;
+    caScore: number;
+    examScore: number;
+    totalScore: number;
+    grade: string;
+    remark: string;
+  }>;
+}
+
+export interface AssignmentSubmissionRecord {
+  id: string;
+  assignmentId: string;
+  studentId: string;
+  content: string;
+  attachmentUrl: string | null;
+  score: number | null;
+  feedback: string | null;
+  status: SubmissionStatus;
+  submittedAt: string;
+  gradedAt: string | null;
+  student?: {
+    id: string;
+    studentCode: string;
+    fullName: string;
+    className?: string;
+  };
+}
+
+export interface AssignmentRecord {
+  id: string;
+  title: string;
+  subject: string;
+  className: string;
+  term: string;
+  description: string;
+  dueDate: string;
+  maxScore: number;
+  attachmentUrl: string | null;
+  status: AssignmentStatus;
+  createdAt: string;
+  createdBy?: { id: string; fullName: string } | null;
+  _count?: { submissions: number };
+  submissions?: AssignmentSubmissionRecord[];
+}
+
+export async function fetchClassrooms(): Promise<{ data: ClassroomRecord[] }> {
+  return apiFetch('/academics/classes');
+}
+
+export async function createClassroom(input: {
+  name: string;
+  level?: string;
+  room?: string;
+  capacity?: number;
+  classTeacherName?: string;
+}): Promise<ClassroomRecord> {
+  return apiFetch('/academics/classes', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteClassroom(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiFetch(`/academics/classes/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchSubjects(): Promise<{ data: SubjectRecord[] }> {
+  return apiFetch('/academics/subjects');
+}
+
+export async function createSubject(input: {
+  code: string;
+  name: string;
+  department?: string;
+  isCore?: boolean;
+}): Promise<SubjectRecord> {
+  return apiFetch('/academics/subjects', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteSubject(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiFetch(`/academics/subjects/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchTimetable(className?: string): Promise<{ data: TimetableSlotRecord[] }> {
+  const qs = className ? `?className=${encodeURIComponent(className)}` : '';
+  return apiFetch(`/academics/timetable${qs}`);
+}
+
+export async function createTimetableSlot(input: {
+  className: string;
+  dayOfWeek: DayOfWeek;
+  startTime: string;
+  endTime: string;
+  subjectName: string;
+  teacherName?: string;
+  room?: string;
+}): Promise<TimetableSlotRecord> {
+  return apiFetch('/academics/timetable', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteTimetableSlot(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiFetch(`/academics/timetable/${id}`, { method: 'DELETE' });
+}
+
+export async function submitBulkAttendance(input: {
+  className: string;
+  date: string;
+  term?: string;
+  entries: Array<{ studentId: string; status: 'PRESENT' | 'ABSENT' | 'LATE' | 'EXCUSED' }>;
+}): Promise<{ ok: boolean; savedCount: number }> {
+  return apiFetch('/attendance/bulk', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function submitBulkResults(input: {
+  className: string;
+  subject: string;
+  term?: string;
+  entries: Array<{ studentId: string; caScore: number; examScore: number }>;
+}): Promise<{ ok: boolean; savedCount: number }> {
+  return apiFetch('/results/bulk', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchReportCards(params?: {
+  studentId?: string;
+  className?: string;
+  term?: string;
+}): Promise<{ term: string; data: TerminalReportCard[] }> {
+  const qs = new URLSearchParams();
+  if (params?.studentId) qs.set('studentId', params.studentId);
+  if (params?.className) qs.set('className', params.className);
+  if (params?.term) qs.set('term', params.term);
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiFetch(`/academics/report-cards${suffix}`);
+}
+
+export async function promoteStudents(input: {
+  fromClass: string;
+  action: 'PROMOTE' | 'GRADUATE';
+  toClass?: string;
+  studentIds?: string[];
+}): Promise<{ ok: boolean; affectedCount: number; summary: string }> {
+  return apiFetch('/academics/promote', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function fetchAssignments(params?: {
+  className?: string;
+  status?: AssignmentStatus;
+}): Promise<{ data: AssignmentRecord[] }> {
+  const qs = new URLSearchParams();
+  if (params?.className) qs.set('className', params.className);
+  if (params?.status) qs.set('status', params.status);
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiFetch(`/academics/assignments${suffix}`);
+}
+
+export async function createAssignment(input: {
+  title: string;
+  subject: string;
+  className: string;
+  term?: string;
+  description?: string;
+  dueDate: string;
+  maxScore?: number;
+  attachmentUrl?: string;
+  status?: AssignmentStatus;
+}): Promise<AssignmentRecord> {
+  return apiFetch('/academics/assignments', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function updateAssignment(
+  id: string,
+  input: Partial<{
+    title: string;
+    subject: string;
+    className: string;
+    description: string;
+    dueDate: string;
+    maxScore: number;
+    status: AssignmentStatus;
+  }>,
+): Promise<AssignmentRecord> {
+  return apiFetch(`/academics/assignments/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteAssignment(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiFetch(`/academics/assignments/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchAssignmentSubmissions(
+  assignmentId: string,
+): Promise<{ data: AssignmentSubmissionRecord[] }> {
+  return apiFetch(`/academics/assignments/${assignmentId}/submissions`);
+}
+
+export async function submitStudentAssignment(
+  assignmentId: string,
+  input: { content: string; attachmentUrl?: string },
+): Promise<AssignmentSubmissionRecord> {
+  return apiFetch(`/academics/assignments/${assignmentId}/submissions`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function gradeStudentSubmission(
+  assignmentId: string,
+  input: { studentId: string; score: number; feedback?: string },
+): Promise<AssignmentSubmissionRecord> {
+  return apiFetch(`/academics/assignments/${assignmentId}/submissions`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
 export async function logoutFromBackend(): Promise<void> {
   const session = getStoredSession();
   if (session) {

@@ -7,6 +7,7 @@ export type Role =
 
 export type PortalPage =
   | 'Overview'
+  | 'Academics'
   | 'Students'
   | 'Teachers'
   | 'Attendance'

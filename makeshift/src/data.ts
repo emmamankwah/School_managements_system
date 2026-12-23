@@ -36,6 +36,7 @@ export const ROLES: readonly Role[] = [
 export const NAV_BY_ROLE: Record<Role, readonly PortalPage[]> = {
   Headmaster: [
     'Overview',
+    'Academics',
     'Students',
     'Teachers',
     'Attendance',
@@ -50,6 +51,7 @@ export const NAV_BY_ROLE: Record<Role, readonly PortalPage[]> = {
   ],
   Teacher: [
     'Overview',
+    'Academics',
     'My Classes',
     'Attendance',
     'Results',
@@ -58,6 +60,7 @@ export const NAV_BY_ROLE: Record<Role, readonly PortalPage[]> = {
   ],
   Student: [
     'Overview',
+    'Academics',
     'My Profile',
     'My Results',
     'My Attendance',
@@ -66,6 +69,7 @@ export const NAV_BY_ROLE: Record<Role, readonly PortalPage[]> = {
   ],
   'Parent / Guardian': [
     'Overview',
+    'Academics',
     'My Children',
     'My Results',
     'My Attendance',
@@ -105,6 +109,7 @@ export const PAGE_ALIASES: Partial<Record<PortalPage, RecordConfigKey>> = {
 
 export const PAGE_TO_SLUG: Record<PortalPage, string> = {
   Overview: 'overview',
+  Academics: 'academics',
   Students: 'students',
   Teachers: 'teachers',
   Attendance: 'attendance',

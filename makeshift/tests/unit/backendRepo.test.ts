@@ -4,23 +4,37 @@ import {
   backendRoleToUiRole,
   changePasswordWithBackend,
   createAdminSchool,
+  createAssignment,
+  createClassroom,
   createManagedUser,
+  createSubject,
+  createTimetableSlot,
   deleteAdminSchool,
   deleteManagedUser,
   fetchAdminOverview,
   fetchAdminSchools,
   fetchAdminUsers,
+  fetchAssignments,
+  fetchClassrooms,
   fetchCurrentUser,
   fetchManagedUsers,
+  fetchReportCards,
+  fetchSubjects,
+  fetchTimetable,
   getStoredSession,
+  gradeStudentSubmission,
   isAuthOtpChallenge,
   loginWithBackend,
   logoutFromBackend,
+  promoteStudents,
   registerSchoolWithBackend,
   requestEmailOtp,
   requestPasswordReset,
   resetPasswordWithToken,
   setStoredSession,
+  submitBulkAttendance,
+  submitBulkResults,
+  submitStudentAssignment,
   subscribeAuthExpired,
   updateAdminSchool,
   updateAdminUser,
@@ -699,5 +713,84 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
     const deleted = await deleteAdminSchool('sch-new');
     expect(deleted.deleted).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(7);
+  });
+
+  it('calls Academics classes, timetable, bulk roll-call/gradebook, report cards, promotion, and assignments endpoints', async () => {
+    setStoredSession({
+      accessToken: 'hm-access',
+      refreshToken: 'hm-refresh',
+      user: {
+        id: 'u-1',
+        email: 'headmaster@adom.edupulse.gh',
+        fullName: 'Dr. Ama Ofori',
+        role: 'HEADMASTER',
+        schoolId: 's-1',
+        institutionCode: 'adom.edupulse.gh',
+        schoolName: 'Adom Academy',
+      },
+    });
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method || 'GET';
+      if (url.endsWith('/academics/classes') && method === 'GET') return jsonResponse({ data: [] });
+      if (url.endsWith('/academics/classes') && method === 'POST') return jsonResponse({ id: 'cls-1', name: 'JHS 2' }, 201);
+      if (url.endsWith('/academics/subjects') && method === 'GET') return jsonResponse({ data: [] });
+      if (url.endsWith('/academics/subjects') && method === 'POST') return jsonResponse({ id: 'sub-1', code: 'MTH' }, 201);
+      if (url.includes('/academics/timetable') && method === 'GET') return jsonResponse({ data: [] });
+      if (url.endsWith('/academics/timetable') && method === 'POST') return jsonResponse({ id: 'tt-1' }, 201);
+      if (url.endsWith('/attendance/bulk') && method === 'POST') return jsonResponse({ ok: true, savedCount: 2 });
+      if (url.endsWith('/results/bulk') && method === 'POST') return jsonResponse({ ok: true, savedCount: 2 });
+      if (url.includes('/academics/report-cards')) return jsonResponse({ term: 'Term 1', data: [] });
+      if (url.endsWith('/academics/promote') && method === 'POST') return jsonResponse({ ok: true, affectedCount: 2, summary: 'Promoted 2' });
+      if (url.includes('/academics/assignments') && !url.includes('/submissions') && method === 'GET') return jsonResponse({ data: [] });
+      if (url.endsWith('/academics/assignments') && method === 'POST') return jsonResponse({ id: 'asg-1', title: 'HW 1' }, 201);
+      if (url.endsWith('/academics/assignments/asg-1/submissions') && method === 'POST') {
+        return jsonResponse({ id: 'subm-1', status: 'GRADED', score: 18 }, 201);
+      }
+      return jsonResponse({}, 404);
+    });
+
+    await fetchClassrooms();
+    await createClassroom({ name: 'JHS 2' });
+    await fetchSubjects();
+    await createSubject({ code: 'MTH', name: 'Mathematics' });
+    await fetchTimetable('JHS 2');
+    await createTimetableSlot({
+      className: 'JHS 2',
+      dayOfWeek: 'MONDAY',
+      startTime: '08:00',
+      endTime: '09:00',
+      subjectName: 'Mathematics',
+    });
+    const att = await submitBulkAttendance({
+      className: 'JHS 2',
+      date: '2026-12-23',
+      entries: [{ studentId: 'EP-2024-001', status: 'PRESENT' }],
+    });
+    expect(att.savedCount).toBe(2);
+
+    const res = await submitBulkResults({
+      className: 'JHS 2',
+      subject: 'Mathematics',
+      entries: [{ studentId: 'EP-2024-001', caScore: 34, examScore: 55 }],
+    });
+    expect(res.savedCount).toBe(2);
+
+    await fetchReportCards({ term: 'Term 1' });
+    const promo = await promoteStudents({ fromClass: 'JHS 1', toClass: 'JHS 2', action: 'PROMOTE' });
+    expect(promo.affectedCount).toBe(2);
+
+    await fetchAssignments();
+    const asg = await createAssignment({
+      title: 'HW 1',
+      subject: 'Mathematics',
+      className: 'JHS 2',
+      dueDate: '2026-12-30T17:00:00.000Z',
+    });
+    await submitStudentAssignment(asg.id, { content: 'My answers' });
+    const graded = await gradeStudentSubmission(asg.id, { studentId: 'stu-1', score: 18, feedback: 'Great' });
+    expect(graded.score).toBe(18);
+    expect(fetchMock).toHaveBeenCalledTimes(14);
   });
 });
