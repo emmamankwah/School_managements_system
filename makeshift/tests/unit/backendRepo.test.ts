@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AUTH_SESSION_KEY,
   backendRoleToUiRole,
+  changePasswordWithBackend,
   createManagedUser,
   deleteManagedUser,
   fetchCurrentUser,
@@ -448,5 +449,37 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
     });
     expect(reset.ok).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('changes password and rotates stored session tokens', async () => {
+    setStoredSession({
+      accessToken: 'old-access',
+      refreshToken: 'old-refresh',
+      user: {
+        id: 'u-1',
+        email: 'headmaster@adom.edupulse.gh',
+        fullName: 'Dr. Ama Ofori',
+        role: 'HEADMASTER',
+        schoolId: 's-1',
+        institutionCode: 'adom.edupulse.gh',
+        schoolName: 'Adom Academy',
+      },
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      jsonResponse({
+        ok: true,
+        accessToken: 'rotated-access-pw',
+        refreshToken: 'rotated-refresh-pw',
+      }),
+    );
+
+    const res = await changePasswordWithBackend({
+      currentPassword: 'EduPulse@2026',
+      newPassword: 'NewSecurePassword@2026',
+    });
+    expect(res.ok).toBe(true);
+    expect(getStoredSession()?.accessToken).toBe('rotated-access-pw');
+    expect(getStoredSession()?.refreshToken).toBe('rotated-refresh-pw');
   });
 });

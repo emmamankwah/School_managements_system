@@ -268,6 +268,28 @@ export async function resetPasswordWithToken(input: {
   });
 }
 
+export async function changePasswordWithBackend(input: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ ok: boolean; accessToken: string; refreshToken: string }> {
+  const res = await apiFetch<{ ok: boolean; accessToken: string; refreshToken: string }>(
+    '/auth/change-password',
+    {
+      method: 'POST',
+      body: JSON.stringify(input),
+    },
+  );
+  const latest = getStoredSession();
+  if (latest && res.accessToken && res.refreshToken) {
+    setStoredSession({
+      ...latest,
+      accessToken: res.accessToken,
+      refreshToken: res.refreshToken,
+    });
+  }
+  return res;
+}
+
 export interface ManagedUser {
   id: string;
   schoolId: string;

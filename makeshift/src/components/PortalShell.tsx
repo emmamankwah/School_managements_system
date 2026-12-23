@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import type { AuthUserSummary } from '../apiClient';
 import { DEFAULT_SETTINGS, NAV_BY_ROLE, ROLES } from '../data';
 import { getInitials, hasSafeWhiteTextContrast, useOverlayBehavior } from '../utils';
+import ChangePasswordModal from './ChangePasswordModal';
 import { ConfirmModal } from './UiPrimitives';
-import type { PortalPage, Role, SchoolSettings } from '../types';
+import type { PortalPage, Role, SchoolSettings, ToastTone } from '../types';
 
 export interface PortalShellProps {
   role: Role;
@@ -16,6 +17,7 @@ export interface PortalShellProps {
   onDiscardSettings: () => void;
   authUser?: AuthUserSummary | null;
   onSignOut?: () => void;
+  showToast?: (message: string, tone?: ToastTone) => void;
   children: React.ReactNode;
 }
 
@@ -30,9 +32,11 @@ export default function PortalShell({
   onDiscardSettings,
   authUser,
   onSignOut,
+  showToast,
   children,
 }: PortalShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
 
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
@@ -173,6 +177,20 @@ export default function PortalShell({
             <b title={person}>{person}</b>
             <span title={role}>{role}</span>
           </div>
+          {authUser && (
+            <button
+              type="button"
+              className="logout"
+              title="Change password"
+              aria-label="Change password"
+              onClick={() => {
+                setDrawerOpen(false);
+                setPasswordModalOpen(true);
+              }}
+            >
+              🔑
+            </button>
+          )}
         </div>
       </aside>
 
@@ -211,13 +229,22 @@ export default function PortalShell({
               Home
             </button>
             {authUser && onSignOut ? (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => runWithUnsavedGuard(() => onSignOut())}
-              >
-                Sign out
-              </button>
+              <>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setPasswordModalOpen(true)}
+                >
+                  Password
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => runWithUnsavedGuard(() => onSignOut())}
+                >
+                  Sign out
+                </button>
+              </>
             ) : (
               <select
                 className="role-select"
@@ -266,6 +293,13 @@ export default function PortalShell({
         tone="danger"
         onConfirm={confirmDiscard}
         onCancel={() => setPendingAction(null)}
+      />
+
+      <ChangePasswordModal
+        isOpen={passwordModalOpen}
+        userEmail={authUser?.email}
+        onClose={() => setPasswordModalOpen(false)}
+        onSuccess={() => showToast?.('Password updated successfully.', 'success')}
       />
     </div>
   );

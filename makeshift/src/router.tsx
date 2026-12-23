@@ -386,6 +386,7 @@ function PortalLayoutRoute() {
     signOut,
     hasUnsavedSettings,
     bypassNextUnsavedBlock,
+    showToast,
   } = useAppContext();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -439,6 +440,7 @@ function PortalLayoutRoute() {
       onDiscardSettings={bypassNextUnsavedBlock}
       authUser={authUser}
       onSignOut={handleSignOut}
+      showToast={showToast}
     >
       <Outlet />
     </PortalShell>
