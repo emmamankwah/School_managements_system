@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import type { AuthUserSummary } from '../apiClient';
+import { resolveMediaUrl, type AuthUserSummary } from '../apiClient';
 import { DEFAULT_SETTINGS, NAV_BY_ROLE, ROLES } from '../data';
 import { getInitials, hasSafeWhiteTextContrast, useOverlayBehavior } from '../utils';
 import ChangePasswordModal from './ChangePasswordModal';
@@ -146,7 +146,15 @@ export default function PortalShell({
 
         <div className="school">
           <div className="school-logo" aria-hidden="true">
-            {schoolInitial}
+            {resolveMediaUrl(profile.logoUrl) ? (
+              <img
+                src={resolveMediaUrl(profile.logoUrl)!}
+                alt=""
+                className="school-logo-img"
+              />
+            ) : (
+              schoolInitial
+            )}
           </div>
           <div>
             <b title={schoolName}>{schoolName}</b>

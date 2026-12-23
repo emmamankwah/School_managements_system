@@ -16,10 +16,12 @@ import {
   fetchTimetable,
   gradeStudentSubmission,
   promoteStudents,
+  resolveMediaUrl,
   submitBulkAttendance,
   submitBulkResults,
   submitStudentAssignment,
   updateAssignment,
+  uploadMediaFile,
   type AssignmentRecord,
   type AssignmentSubmissionRecord,
   type AuthUserSummary,
@@ -150,6 +152,9 @@ export default function AcademicsPage({
   });
   const [asgMaxScore, setAsgMaxScore] = useState('20');
   const [asgDesc, setAsgDesc] = useState('');
+  const [asgAttachmentUrl, setAsgAttachmentUrl] = useState('');
+  const [uploadingAsgFile, setUploadingAsgFile] = useState(false);
+  const [uploadingSubFile, setUploadingSubFile] = useState(false);
   const [activeAssignmentId, setActiveAssignmentId] = useState<string | null>(null);
   const [submissions, setSubmissions] = useState<AssignmentSubmissionRecord[]>([]);
   const [loadingSubs, setLoadingSubs] = useState(false);
@@ -430,10 +435,12 @@ export default function AcademicsPage({
         description: asgDesc.trim(),
         dueDate: new Date(`${asgDueDate}T17:00:00.000Z`).toISOString(),
         maxScore: Number(asgMaxScore) || 20,
+        attachmentUrl: asgAttachmentUrl.trim() || undefined,
         status: 'OPEN',
       });
       setAsgTitle('');
       setAsgDesc('');
+      setAsgAttachmentUrl('');
       showToast('Assignment published.', 'success');
       await loadAcademicsData();
     } catch (err) {
@@ -1101,12 +1108,21 @@ export default function AcademicsPage({
           ) : (
             <article className="report-card-sheet">
               <header className="report-card-head">
-                <div>
-                  <span className="lp-eyebrow">Official Terminal Report Card</span>
-                  <h2>{activeReportCard.school.schoolName}</h2>
-                  <div className="muted" style={{ fontSize: 13 }}>
-                    {activeReportCard.school.location}
-                    {activeReportCard.school.motto ? ` · "${activeReportCard.school.motto}"` : ''}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  {resolveMediaUrl(activeReportCard.school.logoUrl) && (
+                    <img
+                      src={resolveMediaUrl(activeReportCard.school.logoUrl)!}
+                      alt=""
+                      className="media-logo-preview"
+                    />
+                  )}
+                  <div>
+                    <span className="lp-eyebrow">Official Terminal Report Card</span>
+                    <h2>{activeReportCard.school.schoolName}</h2>
+                    <div className="muted" style={{ fontSize: 13 }}>
+                      {activeReportCard.school.location}
+                      {activeReportCard.school.motto ? ` · "${activeReportCard.school.motto}"` : ''}
+                    </div>
                   </div>
                 </div>
                 <div style={{ textAlign: 'right', fontSize: 13 }}>
@@ -1269,6 +1285,40 @@ export default function AcademicsPage({
                     onChange={(e) => setAsgDesc(e.target.value)}
                     style={{ height: 'auto', padding: 10 }}
                   />
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <label className="btn" style={{ cursor: uploadingAsgFile ? 'wait' : 'pointer' }}>
+                      {uploadingAsgFile ? 'Uploading…' : 'Attach File (PDF/DOCX/Image)'}
+                      <input
+                        type="file"
+                        accept=".pdf,.docx,image/png,image/jpeg,image/webp"
+                        disabled={uploadingAsgFile}
+                        style={{ display: 'none' }}
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          setUploadingAsgFile(true);
+                          try {
+                            const uploaded = await uploadMediaFile({
+                              file,
+                              category: 'ASSIGNMENT_FILE',
+                            });
+                            setAsgAttachmentUrl(uploaded.url);
+                            showToast(`Attached ${uploaded.originalName}`, 'success');
+                          } catch (err) {
+                            showToast(err instanceof Error ? err.message : 'File upload failed.', 'error');
+                          } finally {
+                            setUploadingAsgFile(false);
+                          }
+                        }}
+                      />
+                    </label>
+                    {asgAttachmentUrl && (
+                      <span className="muted" style={{ fontSize: 12 }}>
+                        Attached ✓
+                      </span>
+                    )}
+                  </div>
                   <button type="submit" className="btn primary">
                     Publish Assignment
                   </button>
@@ -1308,6 +1358,16 @@ export default function AcademicsPage({
                           {asg.className} · {asg.subject} · Due {formatShortDateTime(asg.dueDate)} · Max {asg.maxScore} pts
                         </div>
                         {asg.description && <p style={{ margin: '4px 0', fontSize: 13 }}>{asg.description}</p>}
+                        {resolveMediaUrl(asg.attachmentUrl) && (
+                          <a
+                            href={resolveMediaUrl(asg.attachmentUrl)!}
+                            target="_blank"
+                            rel="noreferrer"
+                            style={{ fontSize: 12, fontWeight: 600 }}
+                          >
+                            View attached worksheet / file ↗
+                          </a>
+                        )}
                         {mySub && (
                           <div style={{ fontSize: 12, color: '#166534', background: '#f0fdf4', padding: '6px 10px', borderRadius: 6 }}>
                             Status: <strong>{mySub.status}</strong>
@@ -1376,13 +1436,42 @@ export default function AcademicsPage({
                       onChange={(e) => setStudentAnswer(e.target.value)}
                       style={{ height: 'auto', padding: 10 }}
                     />
-                    <input
-                      className="input"
-                      type="url"
-                      placeholder="Optional resource / Google Doc link (https://…)"
-                      value={studentLink}
-                      onChange={(e) => setStudentLink(e.target.value)}
-                    />
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <input
+                        className="input"
+                        style={{ flex: 1, minWidth: 200 }}
+                        placeholder="Optional link or uploaded file URL"
+                        value={studentLink}
+                        onChange={(e) => setStudentLink(e.target.value)}
+                      />
+                      <label className="btn" style={{ cursor: uploadingSubFile ? 'wait' : 'pointer' }}>
+                        {uploadingSubFile ? 'Uploading…' : 'Upload File'}
+                        <input
+                          type="file"
+                          accept=".pdf,.docx,image/png,image/jpeg,image/webp"
+                          disabled={uploadingSubFile}
+                          style={{ display: 'none' }}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            setUploadingSubFile(true);
+                            try {
+                              const uploaded = await uploadMediaFile({
+                                file,
+                                category: 'SUBMISSION_FILE',
+                              });
+                              setStudentLink(uploaded.url);
+                              showToast(`Uploaded ${uploaded.originalName}`, 'success');
+                            } catch (err) {
+                              showToast(err instanceof Error ? err.message : 'Upload failed.', 'error');
+                            } finally {
+                              setUploadingSubFile(false);
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
                     <button type="submit" className="btn primary">
                       Submit Homework
                     </button>
@@ -1423,8 +1512,8 @@ export default function AcademicsPage({
                         />
                       </div>
                       <p style={{ margin: 0, fontSize: 13 }}>{sub.content}</p>
-                      {sub.attachmentUrl && (
-                        <a href={sub.attachmentUrl} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>
+                      {resolveMediaUrl(sub.attachmentUrl) && (
+                        <a href={resolveMediaUrl(sub.attachmentUrl)!} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}>
                           Attachment link ↗
                         </a>
                       )}

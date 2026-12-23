@@ -1,6 +1,18 @@
 import React, { useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  getStoredSession,
+  resolveMediaUrl,
+  uploadMediaFile,
+  type CsvImportTarget,
+} from '../apiClient';
 import { DEFAULT_SETTINGS, PAGE_ALIASES, RECORD_CONFIG } from '../data';
-import { useDeleteRecordMutation, useSaveRecordMutation, type StorageErrorHandler } from '../queries';
+import {
+  DB_QUERY_KEY,
+  useDeleteRecordMutation,
+  useSaveRecordMutation,
+  type StorageErrorHandler,
+} from '../queries';
 import {
   computeResultMetrics,
   exportCsv,
@@ -11,6 +23,7 @@ import {
   safeNumber,
   useOverlayBehavior,
 } from '../utils';
+import CsvImportModal from './CsvImportModal';
 import { Badge, ConfirmModal, EmptyState, Pagination } from './UiPrimitives';
 import type {
   AnyRecord,
@@ -31,12 +44,22 @@ interface RecordModalProps {
   settings?: SchoolSettings;
   onClose: () => void;
   onSave: (record: AnyRecord) => void;
+  onPhotoUploaded?: (url: string) => void;
 }
 
-function RecordModal({ record, fields, store, settings, onClose, onSave }: RecordModalProps) {
+function RecordModal({
+  record,
+  fields,
+  store,
+  settings,
+  onClose,
+  onSave,
+  onPhotoUploaded,
+}: RecordModalProps) {
   const [draft, setDraft] = useState<Record<string, unknown>>(() => ({ ...record }));
   const [statusTouched, setStatusTouched] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const savingRef = useRef(false);
   const titleId = useId();
 
@@ -277,6 +300,57 @@ function RecordModal({ record, fields, store, settings, onClose, onSave }: Recor
               );
             })}
           </div>
+          {(store === 'students' || store === 'teachers') && Boolean(record?.id) && getStoredSession() && (
+            <div className="media-upload-row" style={{ marginTop: 12 }}>
+              {resolveMediaUrl(String(draft.photoUrl || '')) ? (
+                <img
+                  src={resolveMediaUrl(String(draft.photoUrl || ''))!}
+                  alt="Passport photo"
+                  className="media-logo-preview"
+                  style={{ borderRadius: '999px' }}
+                />
+              ) : (
+                <div
+                  className="media-logo-preview"
+                  style={{ borderRadius: '999px', display: 'grid', placeItems: 'center', fontSize: 12, color: '#64748b' }}
+                >
+                  Photo
+                </div>
+              )}
+              <div style={{ flex: 1 }}>
+                <strong style={{ fontSize: 13 }}>Passport Photo</strong>
+                <div className="muted" style={{ fontSize: 12 }}>
+                  PNG, JPEG, or WebP (max 2 MB)
+                </div>
+              </div>
+              <label className="btn" style={{ cursor: uploadingPhoto ? 'wait' : 'pointer' }}>
+                {uploadingPhoto ? 'Uploading…' : 'Upload Photo'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={uploadingPhoto}
+                  style={{ display: 'none' }}
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    setUploadingPhoto(true);
+                    try {
+                      const uploaded = await uploadMediaFile({
+                        file,
+                        category: store === 'students' ? 'STUDENT_PHOTO' : 'TEACHER_PHOTO',
+                        entityId: String(record.id),
+                      });
+                      setDraft((prev) => ({ ...prev, photoUrl: uploaded.url }));
+                      if (onPhotoUploaded) onPhotoUploaded(uploaded.url);
+                    } finally {
+                      setUploadingPhoto(false);
+                    }
+                  }}
+                />
+              </label>
+            </div>
+          )}
           {store === 'results' && resultPreview && (
             <div className="notice modal-calc-note">
               Calculated total: <strong>{resultPreview.total} / 100</strong> · Grade:{' '}
@@ -329,6 +403,8 @@ export default function RecordsView({
 
   const { saveRecord } = useSaveRecordMutation(onStorageError);
   const { deleteRecord } = useDeleteRecordMutation(onStorageError);
+  const queryClient = useQueryClient();
+  const [importOpen, setImportOpen] = useState(false);
 
   const defaultPageSize: PageSizeOption = settings?.controls?.rowsPerPageDefault || 25;
   const [query, setQuery] = useState('');
@@ -360,6 +436,13 @@ export default function RecordsView({
 
   const store: CollectionKey | '' = setup ? setup[0] : '';
   const fields: readonly string[] = setup ? setup[1] : [];
+
+  const importTarget: CsvImportTarget | null =
+    store === 'students' || store === 'teachers' || store === 'results' ? store : null;
+  const canImportCsv =
+    Boolean(importTarget) &&
+    Boolean(getStoredSession()) &&
+    (role === 'Headmaster' || (role === 'Teacher' && importTarget === 'results'));
 
   const isMaintenanceLocked = Boolean(controls.portalMaintenanceLock) && role !== 'Headmaster';
   const canManage = ['Headmaster', 'Teacher', 'Bursar'].includes(role) && !isMaintenanceLocked;
@@ -526,6 +609,11 @@ export default function RecordsView({
                 Clear
               </button>
             )}
+            {canImportCsv && (
+              <button type="button" className="btn" onClick={() => setImportOpen(true)}>
+                Import CSV
+              </button>
+            )}
             <button
               type="button"
               className="btn"
@@ -553,11 +641,18 @@ export default function RecordsView({
             <tbody>
               {pagedEntries.map(({ row, sourceIndex }) => (
                 <tr key={`${String(row?.id || 'row')}-${sourceIndex}`}>
-                  {fields.map((f) => (
-                    <td key={f}>
-                      <Badge value={row?.[f]} />
-                    </td>
-                  ))}
+                  {fields.map((f) => {
+                    const avatarSrc =
+                      f === 'name' && (store === 'students' || store === 'teachers')
+                        ? resolveMediaUrl(String(row?.photoUrl || ''))
+                        : null;
+                    return (
+                      <td key={f}>
+                        {avatarSrc && <img src={avatarSrc} alt="" className="record-avatar" />}
+                        <Badge value={row?.[f]} />
+                      </td>
+                    );
+                  })}
                   {canManage && (
                     <td className="row-actions-cell">
                       <button
@@ -618,6 +713,24 @@ export default function RecordsView({
           settings={settings}
           onClose={() => setModal(null)}
           onSave={handleSaveRecord}
+          onPhotoUploaded={() => {
+            void queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
+            if (showToast) showToast('Passport photo updated.', 'success');
+          }}
+        />
+      )}
+
+      {importTarget && (
+        <CsvImportModal
+          isOpen={importOpen}
+          target={importTarget}
+          onClose={() => setImportOpen(false)}
+          onImported={async (count) => {
+            await queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
+            if (showToast) {
+              showToast(`Imported ${count} ${importTarget} record(s) from CSV.`, 'success');
+            }
+          }}
         />
       )}
 

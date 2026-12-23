@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { getStoredSession, resolveMediaUrl, uploadMediaFile } from '../apiClient';
 import {
   ALLOWED_PAGE_SIZES,
   BRAND_SWATCHES,
@@ -9,6 +11,7 @@ import {
   PAYMENT_CHANNELS,
 } from '../data';
 import {
+  DB_QUERY_KEY,
   useResetDemoMutation,
   useSaveSettingsMutation,
   type StorageErrorHandler,
@@ -312,6 +315,8 @@ export default function SettingsPage({
 }: SettingsPageProps) {
   const { saveSettings } = useSaveSettingsMutation(onStorageError);
   const { resetDemo } = useResetDemoMutation(onStorageError);
+  const queryClient = useQueryClient();
+  const [uploadingLogo, setUploadingLogo] = useState(false);
 
   const [activeTab, setActiveTab] = useState<SettingsTabId>('profile');
   const [draft, setDraft] = useState<SettingsDraft>(() => cloneSettings(settings));
@@ -594,6 +599,32 @@ export default function SettingsPage({
     if (showToast) showToast('Downloaded full JSON backup.', 'success');
   };
 
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!getStoredSession()) {
+      if (showToast) showToast('Sign in to the live backend API to upload a school logo.', 'warning');
+      return;
+    }
+    setUploadingLogo(true);
+    try {
+      const uploaded = await uploadMediaFile({ file, category: 'SCHOOL_LOGO' });
+      setDraft((prev) => ({
+        ...prev,
+        profile: { ...prev.profile, logoUrl: uploaded.url },
+      }));
+      await queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
+      if (showToast) showToast('School logo uploaded and applied across the portal.', 'success');
+    } catch (err) {
+      if (showToast) {
+        showToast(err instanceof Error ? err.message : 'Unable to upload school logo.', 'error');
+      }
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
   const handleConfirmReset = () => {
     resetDemo();
     setDraft(cloneSettings(DEFAULT_SETTINGS));
@@ -688,6 +719,45 @@ export default function SettingsPage({
               <h2>School Profile & Branding</h2>
               <p>Identity displayed across the portal shell, login screen, and printable reports.</p>
             </div>
+          </div>
+
+          <div className="media-upload-row" style={{ marginBottom: 16 }}>
+            {resolveMediaUrl(draft.profile.logoUrl || committedSettings.profile.logoUrl) ? (
+              <img
+                src={resolveMediaUrl(draft.profile.logoUrl || committedSettings.profile.logoUrl)!}
+                alt="School crest"
+                className="media-logo-preview"
+              />
+            ) : (
+              <div
+                className="media-logo-preview"
+                style={{
+                  display: 'grid',
+                  placeItems: 'center',
+                  fontWeight: 800,
+                  fontSize: 20,
+                  color: '#3177df',
+                }}
+              >
+                {(draft.profile.schoolName || 'E').slice(0, 1).toUpperCase()}
+              </div>
+            )}
+            <div style={{ flex: 1 }}>
+              <strong style={{ fontSize: 13 }}>School Crest / Logo</strong>
+              <div className="muted" style={{ fontSize: 12 }}>
+                PNG, JPEG, or WebP (max 2 MB). Shown in the portal sidebar and official report cards.
+              </div>
+            </div>
+            <label className="btn" style={{ cursor: uploadingLogo ? 'wait' : 'pointer' }}>
+              {uploadingLogo ? 'Uploading…' : 'Upload Logo'}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={uploadingLogo}
+                onChange={(e) => void handleLogoUpload(e)}
+                style={{ display: 'none' }}
+              />
+            </label>
           </div>
 
           <div className="settings-grid">
