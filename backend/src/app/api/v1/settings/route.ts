@@ -74,6 +74,7 @@ export async function GET(req: NextRequest) {
         headmasterName: school.headmasterName,
         bursarName: school.bursarName,
         brandColor: school.brandColor,
+        logoUrl: school.logoUrl,
       },
       settings: school.settings,
     });

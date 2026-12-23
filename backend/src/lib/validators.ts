@@ -389,6 +389,19 @@ export const promoteStudentsSchema = z
     },
   );
 
+const ATTACHMENT_URL_SCHEMA = z
+  .string()
+  .trim()
+  .refine(
+    (val) =>
+      val === '' ||
+      val.startsWith('/api/v1/media/') ||
+      /^https?:\/\/.+/i.test(val),
+    'Must be a valid http(s) URL or uploaded media path.',
+  )
+  .optional()
+  .nullable();
+
 export const createAssignmentSchema = z.object({
   title: z.string().trim().min(2, 'Assignment title is required.').max(160),
   subject: z.string().trim().min(1, 'Subject is required.').max(80),
@@ -397,14 +410,14 @@ export const createAssignmentSchema = z.object({
   description: z.string().trim().max(4000).optional().default(''),
   dueDate: z.string().refine((val) => !Number.isNaN(Date.parse(val)), 'Invalid dueDate'),
   maxScore: z.number().int().min(1).max(1000).optional().default(20),
-  attachmentUrl: z.string().trim().url('Must be a valid URL').optional().nullable().or(z.literal('')),
+  attachmentUrl: ATTACHMENT_URL_SCHEMA,
   status: z.nativeEnum(AssignmentStatus).optional().default(AssignmentStatus.OPEN),
 });
 export const updateAssignmentSchema = createAssignmentSchema.partial();
 
 export const submitAssignmentSchema = z.object({
   content: z.string().trim().min(2, 'Submission response is required.').max(6000),
-  attachmentUrl: z.string().trim().url('Must be a valid URL').optional().nullable().or(z.literal('')),
+  attachmentUrl: ATTACHMENT_URL_SCHEMA,
 });
 
 export const gradeSubmissionSchema = z.object({

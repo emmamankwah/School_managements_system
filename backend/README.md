@@ -58,6 +58,8 @@ All seeded accounts share the development password **`EduPulse@2026`**:
 - `GET|POST /api/v1/calendar`, `PATCH|DELETE /api/v1/calendar/:id`
 - `GET|PATCH /api/v1/settings`, `GET /api/v1/settings/audit`
 - `GET /api/v1/reports/overview`, `GET|POST /api/v1/reports/snapshots`, `DELETE /api/v1/reports/snapshots/:id`
+- `POST /api/v1/import/csv` (CSV bulk import with `dryRun` preview for `students`, `teachers`, and `results`)
+- `POST /api/v1/media/upload`, `GET|DELETE /api/v1/media/:id` (magic-byte verified image & document uploads for school logos, student/teacher photos, and assignment attachments)
 
 ## Google SMTP (Email OTP & 2FA)
 

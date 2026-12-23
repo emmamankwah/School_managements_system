@@ -167,6 +167,7 @@ export async function GET(req: NextRequest) {
           contactEmail: school.contactEmail,
           headmasterName: school.headmasterName,
           brandColor: school.brandColor,
+          logoUrl: school.logoUrl,
           academicYear: school.settings?.academicYear ?? '2026/27',
           caWeight: school.settings?.caWeight ?? 40,
           examWeight: school.settings?.examWeight ?? 60,
