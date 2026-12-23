@@ -78,14 +78,20 @@ export default function LoginPage({
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    setInstitutionCode(defaultCode);
-  }, [defaultCode]);
+  const [isSuperAdminQuickFill, setIsSuperAdminQuickFill] = useState(false);
 
   useEffect(() => {
-    setEmail(DEMO_EMAIL_BY_ROLE[role]);
+    if (!isSuperAdminQuickFill) {
+      setInstitutionCode(defaultCode);
+    }
+  }, [defaultCode, isSuperAdminQuickFill]);
+
+  useEffect(() => {
+    if (!isSuperAdminQuickFill) {
+      setEmail(DEMO_EMAIL_BY_ROLE[role]);
+    }
     setErrorMessage(null);
-  }, [role]);
+  }, [role, isSuperAdminQuickFill]);
 
   const stats = useMemo(() => {
     const students = Array.isArray(db?.students) ? db.students : [];
@@ -308,13 +314,35 @@ export default function LoginPage({
                     key={r}
                     type="button"
                     role="tab"
-                    aria-selected={role === r}
-                    className={`auth-persona-btn ${role === r ? 'active' : ''}`}
-                    onClick={() => setRole(r)}
+                    aria-selected={!isSuperAdminQuickFill && role === r}
+                    className={`auth-persona-btn ${!isSuperAdminQuickFill && role === r ? 'active' : ''}`}
+                    onClick={() => {
+                      setIsSuperAdminQuickFill(false);
+                      setInstitutionCode(defaultCode);
+                      setEmail(DEMO_EMAIL_BY_ROLE[r]);
+                      setRole(r);
+                    }}
                   >
                     {r.split(' ')[0]}
                   </button>
                 ))}
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: -10 }}>
+                <button
+                  type="button"
+                  className="auth-inline-link"
+                  onClick={() => {
+                    setIsSuperAdminQuickFill(true);
+                    setInstitutionCode('platform.edupulse.gh');
+                    setEmail('superadmin@edupulse.gh');
+                    setPassword('EduPulse@2026');
+                    setErrorMessage(null);
+                  }}
+                >
+                  {isSuperAdminQuickFill
+                    ? 'Platform Super-Admin selected ✓'
+                    : 'Sign in as Platform Super-Admin →'}
+                </button>
               </div>
               <form className="auth-form" onSubmit={(e) => void handleSubmit(e)}>
                 <label className="auth-field">

@@ -13,7 +13,15 @@ export function isStrictAuthRequired(): boolean {
   return String(raw || '').trim().toLowerCase() === 'true';
 }
 
-export type BackendRole = 'HEADMASTER' | 'TEACHER' | 'STUDENT' | 'PARENT' | 'BURSAR';
+export type BackendRole =
+  | 'SUPER_ADMIN'
+  | 'HEADMASTER'
+  | 'TEACHER'
+  | 'STUDENT'
+  | 'PARENT'
+  | 'BURSAR';
+
+export type SchoolStatus = 'ACTIVE' | 'SUSPENDED' | 'PENDING';
 
 export interface AuthUserSummary {
   id: string;
@@ -490,6 +498,185 @@ export async function updateManagedUser(
 
 export async function deleteManagedUser(id: string): Promise<{ deleted: boolean; id: string }> {
   return apiFetch(`/users/${id}`, { method: 'DELETE' });
+}
+
+export interface AdminSchoolSummary {
+  id: string;
+  institutionCode: string;
+  schoolName: string;
+  location: string;
+  motto?: string;
+  contactEmail: string;
+  contactPhone: string;
+  headmasterName: string;
+  bursarName?: string;
+  brandColor: string;
+  status: SchoolStatus;
+  suspendedReason: string | null;
+  createdAt: string;
+  updatedAt?: string;
+  _count: {
+    users: number;
+    students: number;
+    teachers: number;
+    feeInvoices?: number;
+    payments?: number;
+  };
+}
+
+export interface AdminUserSummary {
+  id: string;
+  schoolId: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  role: BackendRole;
+  isActive: boolean;
+  emailVerifiedAt: string | null;
+  lastLoginAt: string | null;
+  createdAt: string;
+  school: {
+    id: string;
+    schoolName: string;
+    institutionCode: string;
+    status: SchoolStatus;
+  };
+}
+
+export interface AdminOverview {
+  schools: {
+    total: number;
+    active: number;
+    suspended: number;
+    pending: number;
+  };
+  users: {
+    total: number;
+    active: number;
+    verified: number;
+    byRole: Record<string, number>;
+  };
+  students: number;
+  teachers: number;
+  finance: {
+    totalBilledPesewas: number;
+    totalCollectedPesewas: number;
+    totalOutstandingPesewas: number;
+    successfulPaymentsCount: number;
+  };
+  recentSchools: Array<{
+    id: string;
+    institutionCode: string;
+    schoolName: string;
+    location: string;
+    status: SchoolStatus;
+    contactEmail: string;
+    headmasterName: string;
+    createdAt: string;
+    _count: { users: number; students: number; teachers: number };
+  }>;
+  recentAudits: Array<{
+    id: string;
+    createdAt: string;
+    actorName: string;
+    actorRole: BackendRole;
+    section: string | null;
+    summary: string;
+    school: { id: string; schoolName: string; institutionCode: string };
+  }>;
+}
+
+export async function fetchAdminOverview(): Promise<AdminOverview> {
+  return apiFetch<AdminOverview>('/admin/overview');
+}
+
+export async function fetchAdminSchools(params?: {
+  search?: string;
+  status?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<{
+  data: AdminSchoolSummary[];
+  meta: { page: number; pageSize: number; total: number; totalPages: number };
+}> {
+  const qs = new URLSearchParams();
+  if (params?.search) qs.set('search', params.search);
+  if (params?.status) qs.set('status', params.status);
+  if (params?.page) qs.set('page', String(params.page));
+  if (params?.pageSize) qs.set('pageSize', String(params.pageSize));
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiFetch(`/admin/schools${suffix}`);
+}
+
+export async function createAdminSchool(
+  input: RegisterSchoolInput & { status?: SchoolStatus },
+): Promise<AdminSchoolSummary> {
+  return apiFetch<AdminSchoolSummary>('/admin/schools', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function updateAdminSchool(
+  id: string,
+  input: {
+    schoolName?: string;
+    location?: string;
+    contactEmail?: string;
+    contactPhone?: string;
+    headmasterName?: string;
+    bursarName?: string;
+    brandColor?: string;
+    status?: SchoolStatus;
+    suspendedReason?: string | null;
+  },
+): Promise<AdminSchoolSummary> {
+  return apiFetch<AdminSchoolSummary>(`/admin/schools/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteAdminSchool(id: string): Promise<{ deleted: boolean; id: string }> {
+  return apiFetch(`/admin/schools/${id}`, { method: 'DELETE' });
+}
+
+export async function fetchAdminUsers(params?: {
+  search?: string;
+  role?: string;
+  status?: string;
+  schoolId?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<{
+  data: AdminUserSummary[];
+  meta: { page: number; pageSize: number; total: number; totalPages: number };
+}> {
+  const qs = new URLSearchParams();
+  if (params?.search) qs.set('search', params.search);
+  if (params?.role) qs.set('role', params.role);
+  if (params?.status) qs.set('status', params.status);
+  if (params?.schoolId) qs.set('schoolId', params.schoolId);
+  if (params?.page) qs.set('page', String(params.page));
+  if (params?.pageSize) qs.set('pageSize', String(params.pageSize));
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  return apiFetch(`/admin/users${suffix}`);
+}
+
+export async function updateAdminUser(
+  id: string,
+  input: {
+    fullName?: string;
+    phone?: string | null;
+    role?: BackendRole;
+    isActive?: boolean;
+    password?: string;
+  },
+): Promise<AdminUserSummary> {
+  return apiFetch<AdminUserSummary>(`/admin/users/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  });
 }
 
 export async function logoutFromBackend(): Promise<void> {

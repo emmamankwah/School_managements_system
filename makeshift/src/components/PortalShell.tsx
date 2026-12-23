@@ -16,6 +16,7 @@ export interface PortalShellProps {
   hasUnsavedSettings: boolean;
   onDiscardSettings: () => void;
   authUser?: AuthUserSummary | null;
+  onOpenAdmin?: () => void;
   onSignOut?: () => void;
   showToast?: (message: string, tone?: ToastTone) => void;
   children: React.ReactNode;
@@ -31,6 +32,7 @@ export default function PortalShell({
   hasUnsavedSettings,
   onDiscardSettings,
   authUser,
+  onOpenAdmin,
   onSignOut,
   showToast,
   children,
@@ -153,6 +155,20 @@ export default function PortalShell({
         </div>
 
         <nav className="nav" aria-label="Workspace modules">
+          {authUser?.role === 'SUPER_ADMIN' && onOpenAdmin && (
+            <button
+              type="button"
+              onClick={() => {
+                setDrawerOpen(false);
+                onOpenAdmin();
+              }}
+            >
+              <span className="nav-icon" aria-hidden="true">
+                ★
+              </span>
+              <span className="nav-label">Platform Admin</span>
+            </button>
+          )}
           {navItems.map((item) => (
             <button
               key={item}

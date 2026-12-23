@@ -8,11 +8,18 @@ datasource db {
 }
 
 enum Role {
+  SUPER_ADMIN
   HEADMASTER
   TEACHER
   STUDENT
   PARENT
   BURSAR
+}
+
+enum SchoolStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING
 }
 
 enum RecordStatus {
@@ -90,9 +97,11 @@ model School {
   contactPhone    String
   headmasterName  String
   bursarName      String
-  brandColor      String   @default("#3177df")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  brandColor      String       @default("#3177df")
+  status          SchoolStatus @default(ACTIVE)
+  suspendedReason String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   settings        SchoolSettings?
   users           User[]

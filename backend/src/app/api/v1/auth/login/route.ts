@@ -1,5 +1,5 @@
 import * as bcrypt from 'bcryptjs';
-import { OtpPurpose } from '@prisma/client';
+import { OtpPurpose, Role, SchoolStatus } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import { NO_STORE_HEADERS } from '@/lib/auth';
 import { ApiError, handleRoute, parseJsonBody } from '@/lib/http';
@@ -38,6 +38,15 @@ export async function POST(req: NextRequest) {
 
     if (!school || !user || !user.isActive || !passwordMatches) {
       throw new ApiError(401, 'Invalid institution code or credentials.');
+    }
+
+    if (user.role !== Role.SUPER_ADMIN && school.status === SchoolStatus.SUSPENDED) {
+      throw new ApiError(
+        403,
+        school.suspendedReason
+          ? `This school workspace is suspended: ${school.suspendedReason}`
+          : 'This school workspace has been suspended. Please contact platform support.',
+      );
     }
 
     clearRateLimit(rateKey);

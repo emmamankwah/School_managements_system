@@ -32,6 +32,7 @@ import { DEFAULT_SETTINGS, NAV_BY_ROLE, PAGE_TO_SLUG, SLUG_TO_PAGE } from './dat
 import { DB_QUERY_KEY, useSchoolDbQuery, type StorageErrorHandler } from './queries';
 import LandingPage from './components/LandingPage';
 import LoginPage, { type LoginCredentials } from './components/LoginPage';
+import AdminDashboardPage from './components/AdminDashboardPage';
 import OtpRequestPage, { type OtpFlowDraft } from './components/OtpRequestPage';
 import OtpVerifyPage from './components/OtpVerifyPage';
 import PortalShell from './components/PortalShell';
@@ -51,7 +52,7 @@ import type {
 } from './types';
 
 type AuthActionOutcome =
-  | { status: 'signed_in' }
+  | { status: 'signed_in'; isSuperAdmin?: boolean }
   | { status: 'otp_required'; draft: OtpFlowDraft }
   | { status: 'error'; message: string };
 
@@ -208,7 +209,7 @@ function RootLayout() {
         setRole(uiRole);
         await queryClient.invalidateQueries({ queryKey: DB_QUERY_KEY });
         showToast(`Signed in as ${result.user.fullName} (Live API)`, 'success');
-        return { status: 'signed_in' };
+        return { status: 'signed_in', isSuperAdmin: result.user.role === 'SUPER_ADMIN' };
       } catch (err) {
         if (err instanceof ApiRequestError && err.isNetworkError && !isStrictAuthRequired()) {
           // Graceful offline demo fallback when backend server is not running (disabled in strict auth mode)
@@ -429,7 +430,7 @@ function LoginRoute() {
       }
       if (outcome.status === 'signed_in') {
         bypassNextUnsavedBlock();
-        void navigate({ to: '/portal' });
+        void navigate({ to: outcome.isSuperAdmin ? '/admin' : '/portal' });
         window.scrollTo(0, 0);
         return null;
       }
@@ -448,7 +449,7 @@ function LoginRoute() {
       }
       if (outcome.status === 'signed_in') {
         bypassNextUnsavedBlock();
-        void navigate({ to: '/portal' });
+        void navigate({ to: outcome.isSuperAdmin ? '/admin' : '/portal' });
         window.scrollTo(0, 0);
         return null;
       }
@@ -545,7 +546,7 @@ function OtpVerifyRoute() {
     async (session: AuthSession) => {
       await completeOtpSignIn(session);
       bypassNextUnsavedBlock();
-      void navigate({ to: '/portal' });
+      void navigate({ to: session.user.role === 'SUPER_ADMIN' ? '/admin' : '/portal' });
       window.scrollTo(0, 0);
     },
     [completeOtpSignIn, bypassNextUnsavedBlock, navigate],
@@ -580,6 +581,50 @@ function OtpVerifyRoute() {
         void navigate({ to: '/login' });
         window.scrollTo(0, 0);
       }}
+    />
+  );
+}
+
+function AdminRoute() {
+  const { authUser, authHydrating, signOut, bypassNextUnsavedBlock, showToast } = useAppContext();
+  const navigate = useNavigate();
+
+  const handleSignOut = useCallback(() => {
+    void signOut().then(() => {
+      bypassNextUnsavedBlock();
+      void navigate({ to: '/login' });
+    });
+  }, [signOut, bypassNextUnsavedBlock, navigate]);
+
+  if (authHydrating) {
+    return (
+      <div className="admin-shell" style={{ alignItems: 'center', justifyContent: 'center', padding: 48 }}>
+        <p className="muted">Verifying Super-Admin session…</p>
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (authUser.role !== 'SUPER_ADMIN') {
+    return <Navigate to="/portal" replace />;
+  }
+
+  return (
+    <AdminDashboardPage
+      authUser={authUser}
+      onSignOut={handleSignOut}
+      onOpenPortal={() => {
+        void navigate({ to: '/portal' });
+        window.scrollTo(0, 0);
+      }}
+      onHome={() => {
+        void navigate({ to: '/' });
+        window.scrollTo(0, 0);
+      }}
+      showToast={showToast}
     />
   );
 }
@@ -664,6 +709,14 @@ function PortalLayoutRoute() {
       hasUnsavedSettings={hasUnsavedSettings}
       onDiscardSettings={bypassNextUnsavedBlock}
       authUser={authUser}
+      onOpenAdmin={
+        authUser?.role === 'SUPER_ADMIN'
+          ? () => {
+              void navigate({ to: '/admin' });
+              window.scrollTo(0, 0);
+            }
+          : undefined
+      }
       onSignOut={handleSignOut}
       showToast={showToast}
     >
@@ -805,6 +858,12 @@ const otpVerifyRoute = createRoute({
   component: OtpVerifyRoute,
 });
 
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/admin',
+  component: AdminRoute,
+});
+
 const portalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/portal',
@@ -828,6 +887,7 @@ export const routeTree = rootRoute.addChildren([
   loginRoute,
   otpRoute,
   otpVerifyRoute,
+  adminRoute,
   portalRoute.addChildren([portalIndexRoute, portalSectionRoute]),
 ]);
 

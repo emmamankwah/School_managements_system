@@ -33,6 +33,7 @@ All seeded accounts share the development password **`EduPulse@2026`**:
 
 | Role | Email | Scope |
 | --- | --- | --- |
+| `SUPER_ADMIN` | `superadmin@edupulse.gh` (`platform.edupulse.gh`) | Platform-wide Super-Admin console (`/admin`): manage all schools, suspend/reactivate tenants, oversee all users & audits |
 | `HEADMASTER` | `headmaster@adom.edupulse.gh` | Full school CRUD, all Reports tabs, School Settings & Audit Trail |
 | `TEACHER` | `teacher@adom.edupulse.gh` | Students (read), Attendance & Results CRUD, Calendar, Announcements |
 | `BURSAR` | `bursar@adom.edupulse.gh` | Students, Fees, Payments, Announcements, Finance & Payments Reports only |
@@ -42,6 +43,7 @@ All seeded accounts share the development password **`EduPulse@2026`**:
 ## Key API Endpoints
 
 - `GET /api/v1/health` — service + database health check
+- `GET /api/v1/admin/overview`, `GET|POST /api/v1/admin/schools`, `GET|PATCH|DELETE /api/v1/admin/schools/:id`, `GET /api/v1/admin/users`, `PATCH /api/v1/admin/users/:id` (`SUPER_ADMIN`-only platform management)
 - `POST /api/v1/auth/register-school`, `POST /api/v1/auth/login`, `POST /api/v1/auth/otp/request`, `POST /api/v1/auth/otp/verify`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `POST /api/v1/auth/change-password`, `POST /api/v1/auth/forgot-password`, `POST /api/v1/auth/reset-password`, `GET /api/v1/auth/me` (supports both `HttpOnly` cookies and `Authorization: Bearer`)
 - `GET|POST /api/v1/users`, `GET|PATCH|DELETE /api/v1/users/:id` (Headmaster-only user provisioning & role management)
 - `GET|POST /api/v1/students`, `GET|PATCH|DELETE /api/v1/students/:id`

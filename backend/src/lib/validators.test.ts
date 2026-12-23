@@ -1,7 +1,10 @@
-import { OtpPurpose, PaymentMethod, Role } from '@prisma/client';
+import { OtpPurpose, PaymentMethod, Role, SchoolStatus } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 import { parsePagination } from './http';
 import {
+  adminCreateSchoolSchema,
+  adminUpdateSchoolSchema,
+  adminUpdateUserSchema,
   createPaymentSchema,
   createUserSchema,
   forgotPasswordSchema,
@@ -158,5 +161,32 @@ describe('validators & pagination', () => {
         code: '12ab56',
       }),
     ).toThrow();
+  });
+
+  it('validates Super-Admin school and user governance schemas', () => {
+    const school = adminCreateSchoolSchema.parse({
+      schoolName: 'Kumasi Science Academy',
+      institutionCode: 'kumasi.edupulse.gh',
+      location: 'Kumasi · Ghana',
+      contactPhone: '024 888 1234',
+      headmasterName: 'Dr. Kofi Mensah',
+      email: 'head@kumasi.edupulse.gh',
+      password: 'StrongPassword@2026',
+    });
+    expect(school.status).toBe(SchoolStatus.ACTIVE);
+
+    expect(() =>
+      adminUpdateSchoolSchema.parse({
+        status: SchoolStatus.SUSPENDED,
+        suspendedReason: 'Billing overdue',
+      }),
+    ).not.toThrow();
+
+    expect(() =>
+      adminUpdateUserSchema.parse({
+        isActive: false,
+        role: Role.HEADMASTER,
+      }),
+    ).not.toThrow();
   });
 });

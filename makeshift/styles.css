@@ -1513,6 +1513,50 @@ a { color: inherit; text-decoration: none; }
 .otp-dev-banner small { display: block; font-size: 11px; color: #3b82f6; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px; }
 .otp-dev-banner code { font-size: 16px; font-weight: 800; letter-spacing: 0.14em; }
 
+/* Platform Super-Admin Console (/admin) */
+.admin-shell { min-height: 100vh; background: #f4f6fb; color: #0f172a; display: flex; flex-direction: column; font-family: 'Inter', 'DM Sans', sans-serif; }
+.admin-topbar { background: #0f172a; color: #f8fafc; border-bottom: 1px solid rgba(148, 163, 184, 0.2); position: sticky; top: 0; z-index: 40; }
+.admin-topbar-inner { max-width: 1320px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.admin-brand-group { display: flex; align-items: center; gap: 14px; }
+.admin-brand-btn { border: 0; background: none; color: inherit; display: flex; align-items: center; gap: 10px; text-align: left; padding: 0; }
+.admin-brand-btn strong { display: block; font-size: 15px; line-height: 1.2; }
+.admin-brand-btn small { display: block; font-size: 11px; color: #94a3b8; }
+.admin-role-pill { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; padding: 4px 8px; border-radius: 999px; background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+.admin-topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-user-email { font-size: 12px; color: #cbd5e1; margin-right: 4px; }
+.admin-main { max-width: 1320px; width: 100%; margin: 0 auto; padding: 28px 24px 56px; display: flex; flex-direction: column; gap: 22px; }
+.admin-header-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.admin-header-row h1 { margin: 0 0 4px; font: 800 26px/1.2 'Inter', sans-serif; letter-spacing: -0.02em; }
+.admin-header-row p { margin: 0; font-size: 14px; color: #475569; }
+.admin-header-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.admin-tabs { display: flex; gap: 6px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; flex-wrap: wrap; }
+.admin-tab-btn { border: 1px solid transparent; background: transparent; color: #475569; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 8px; }
+.admin-tab-btn:hover { background: #e2e8f0; color: #0f172a; }
+.admin-tab-btn.active { background: #0f172a; color: #fff; }
+.admin-stack { display: flex; flex-direction: column; gap: 20px; }
+.admin-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.admin-kpi-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); }
+.admin-kpi-card small { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
+.admin-kpi-card strong { display: block; font-size: 26px; font-weight: 800; margin: 8px 0 4px; color: #0f172a; }
+.admin-kpi-card span { font-size: 12px; color: #475569; }
+.admin-two-col { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; }
+.admin-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04); display: flex; flex-direction: column; gap: 16px; }
+.admin-card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.admin-card-head h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.admin-filter-bar { display: flex; gap: 10px; flex-wrap: wrap; }
+.admin-filter-bar input { flex: 1; min-width: 220px; }
+.admin-filter-bar select { min-width: 150px; }
+.admin-table-wrap { width: 100%; overflow-x: auto; }
+.admin-audit-list { display: flex; flex-direction: column; gap: 10px; }
+.admin-audit-item { padding: 12px 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 4px; }
+@media (max-width: 1050px) {
+  .admin-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-two-col { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .admin-kpi-grid { grid-template-columns: 1fr; }
+}
+
 /* =========================================================
    RESPONSIVE BREAKPOINTS (1024px, 768px, 375px, 320px)
    ========================================================= */

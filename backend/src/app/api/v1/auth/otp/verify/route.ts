@@ -1,4 +1,4 @@
-import { OtpPurpose } from '@prisma/client';
+import { OtpPurpose, Role, SchoolStatus } from '@prisma/client';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   generatePasswordResetToken,
@@ -40,6 +40,15 @@ export async function POST(req: NextRequest) {
 
     if (!school || !user || !user.isActive) {
       throw new ApiError(400, 'Invalid or expired verification code.');
+    }
+
+    if (user.role !== Role.SUPER_ADMIN && school.status === SchoolStatus.SUSPENDED) {
+      throw new ApiError(
+        403,
+        school.suspendedReason
+          ? `This school workspace is suspended: ${school.suspendedReason}`
+          : 'This school workspace has been suspended. Please contact platform support.',
+      );
     }
 
     const now = new Date();

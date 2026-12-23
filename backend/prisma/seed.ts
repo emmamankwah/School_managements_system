@@ -17,6 +17,49 @@ const prisma = new PrismaClient();
 async function main() {
   const passwordHash = await bcrypt.hash('EduPulse@2026', 10);
 
+  // 0. Upsert Platform HQ tenant + Super-Admin account
+  const platformSchool = await prisma.school.upsert({
+    where: { institutionCode: 'platform.edupulse.gh' },
+    update: {},
+    create: {
+      institutionCode: 'platform.edupulse.gh',
+      schoolName: 'EduPulse Platform HQ',
+      location: 'Accra · Ghana',
+      motto: 'National School Administration Platform',
+      contactEmail: 'superadmin@edupulse.gh',
+      contactPhone: '+233 30 200 0000',
+      headmasterName: 'Platform Operations',
+      bursarName: 'Platform Billing',
+      brandColor: '#0f172a',
+      settings: {
+        create: {
+          academicYear: '2026/27',
+          currentTerm: 'Term 1',
+          terms: ['Term 1', 'Term 2', 'Term 3'],
+          termStartDate: new Date('2026-09-07'),
+          termEndDate: new Date('2026-12-18'),
+        },
+      },
+    },
+  });
+
+  await prisma.user.upsert({
+    where: {
+      schoolId_email: { schoolId: platformSchool.id, email: 'superadmin@edupulse.gh' },
+    },
+    update: { role: Role.SUPER_ADMIN, isActive: true },
+    create: {
+      schoolId: platformSchool.id,
+      email: 'superadmin@edupulse.gh',
+      passwordHash,
+      fullName: 'EduPulse Super Admin',
+      phone: '+233 30 200 0000',
+      role: Role.SUPER_ADMIN,
+      isActive: true,
+      emailVerifiedAt: new Date(),
+    },
+  });
+
   // 1. Upsert default demo school (Adom Academy)
   const school = await prisma.school.upsert({
     where: { institutionCode: 'adom.edupulse.gh' },

@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { Role } from '@prisma/client';
+import { Role, SchoolStatus } from '@prisma/client';
 import { SignJWT, jwtVerify } from 'jose';
 import type { NextRequest, NextResponse } from 'next/server';
 import { ApiError } from './http';
@@ -276,12 +276,19 @@ export async function requireAuth(
       role: true,
       isActive: true,
       refreshTokenHash: true,
-      school: { select: { institutionCode: true } },
+      school: { select: { institutionCode: true, status: true } },
     },
   });
 
   if (!user || !user.isActive || user.schoolId !== claims.schoolId || !user.refreshTokenHash) {
     throw new ApiError(401, 'Session is no longer valid.');
+  }
+
+  if (user.role !== Role.SUPER_ADMIN && user.school.status === SchoolStatus.SUSPENDED) {
+    throw new ApiError(
+      403,
+      'This school workspace has been suspended. Please contact platform support.',
+    );
   }
 
   const authenticated: AuthenticatedUser = {

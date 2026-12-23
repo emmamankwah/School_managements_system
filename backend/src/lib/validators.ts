@@ -8,6 +8,7 @@ import {
   PaymentStatus,
   RecordStatus,
   Role,
+  SchoolStatus,
 } from '@prisma/client';
 import { z } from 'zod';
 
@@ -114,6 +115,38 @@ export const verifyOtpSchema = z.object({
     .trim()
     .regex(/^\d{6}$/, 'Verification code must be a 6-digit number.'),
   purpose: z.nativeEnum(OtpPurpose).optional().default(OtpPurpose.LOGIN),
+});
+
+export const adminCreateSchoolSchema = registerSchoolSchema.extend({
+  status: z.nativeEnum(SchoolStatus).optional().default(SchoolStatus.ACTIVE),
+});
+
+export const adminUpdateSchoolSchema = z.object({
+  schoolName: z.string().trim().min(2).max(120).optional(),
+  location: z.string().trim().min(2).max(120).optional(),
+  contactEmail: z.string().trim().email().optional(),
+  contactPhone: z.string().trim().min(6).max(40).optional(),
+  headmasterName: z.string().trim().min(2).max(120).optional(),
+  bursarName: z.string().trim().min(2).max(120).optional(),
+  brandColor: z
+    .string()
+    .trim()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'brandColor must be a 6-digit hex color.')
+    .optional(),
+  status: z.nativeEnum(SchoolStatus).optional(),
+  suspendedReason: z.string().trim().max(240).optional().nullable(),
+});
+
+export const adminUpdateUserSchema = z.object({
+  fullName: z.string().trim().min(2).max(120).optional(),
+  phone: z.string().trim().max(40).optional().nullable(),
+  role: z.nativeEnum(Role).optional(),
+  isActive: z.boolean().optional(),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters long.')
+    .max(128, 'Password must be at most 128 characters long.')
+    .optional(),
 });
 
 export const createStudentSchema = z.object({

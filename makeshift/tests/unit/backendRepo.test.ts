@@ -3,8 +3,13 @@ import {
   AUTH_SESSION_KEY,
   backendRoleToUiRole,
   changePasswordWithBackend,
+  createAdminSchool,
   createManagedUser,
+  deleteAdminSchool,
   deleteManagedUser,
+  fetchAdminOverview,
+  fetchAdminSchools,
+  fetchAdminUsers,
   fetchCurrentUser,
   fetchManagedUsers,
   getStoredSession,
@@ -17,6 +22,8 @@ import {
   resetPasswordWithToken,
   setStoredSession,
   subscribeAuthExpired,
+  updateAdminSchool,
+  updateAdminUser,
   updateManagedUser,
   verifyEmailOtp,
   type AuthSession,
@@ -610,5 +617,87 @@ describe('frontend <-> Next.js backend API client & adapter', () => {
     });
     expect(verifyReset.resetToken).toHaveLength(64);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('calls Super-Admin overview, school governance, and cross-tenant user endpoints', async () => {
+    setStoredSession({
+      accessToken: 'super-access',
+      refreshToken: 'super-refresh',
+      user: {
+        id: 'u-super',
+        email: 'superadmin@edupulse.gh',
+        fullName: 'EduPulse Super Admin',
+        role: 'SUPER_ADMIN',
+        schoolId: 's-hq',
+        institutionCode: 'platform.edupulse.gh',
+        schoolName: 'EduPulse Platform HQ',
+      },
+    });
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const method = init?.method || 'GET';
+      if (url.endsWith('/admin/overview')) {
+        return jsonResponse({
+          schools: { total: 2, active: 1, suspended: 1, pending: 0 },
+          users: { total: 10, active: 9, verified: 10, byRole: { HEADMASTER: 2 } },
+          students: 50,
+          teachers: 12,
+          finance: {
+            totalBilledPesewas: 500000,
+            totalCollectedPesewas: 400000,
+            totalOutstandingPesewas: 100000,
+            successfulPaymentsCount: 4,
+          },
+          recentSchools: [],
+          recentAudits: [],
+        });
+      }
+      if (url.includes('/admin/schools') && method === 'GET') {
+        return jsonResponse({ data: [], meta: { page: 1, pageSize: 100, total: 0, totalPages: 1 } });
+      }
+      if (url.endsWith('/admin/schools') && method === 'POST') {
+        return jsonResponse({ id: 'sch-new', schoolName: 'New School', status: 'ACTIVE' }, 201);
+      }
+      if (url.endsWith('/admin/schools/sch-new') && method === 'PATCH') {
+        return jsonResponse({ id: 'sch-new', schoolName: 'New School', status: 'SUSPENDED' });
+      }
+      if (url.endsWith('/admin/schools/sch-new') && method === 'DELETE') {
+        return jsonResponse({ deleted: true, id: 'sch-new' });
+      }
+      if (url.includes('/admin/users') && method === 'GET') {
+        return jsonResponse({ data: [], meta: { page: 1, pageSize: 100, total: 0, totalPages: 1 } });
+      }
+      if (url.endsWith('/admin/users/u-2') && method === 'PATCH') {
+        return jsonResponse({ id: 'u-2', isActive: false });
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const overview = await fetchAdminOverview();
+    expect(overview.schools.total).toBe(2);
+
+    await fetchAdminSchools({ status: 'ACTIVE' });
+    const created = await createAdminSchool({
+      schoolName: 'New School',
+      institutionCode: 'new.edupulse.gh',
+      location: 'Accra',
+      contactPhone: '024 000 0000',
+      headmasterName: 'Dr. Test',
+      email: 'head@new.edupulse.gh',
+      password: 'StrongPassword@2026',
+    });
+    expect(created.id).toBe('sch-new');
+
+    const suspended = await updateAdminSchool('sch-new', { status: 'SUSPENDED' });
+    expect(suspended.status).toBe('SUSPENDED');
+
+    await fetchAdminUsers({ role: 'HEADMASTER' });
+    const deactivated = await updateAdminUser('u-2', { isActive: false });
+    expect(deactivated.isActive).toBe(false);
+
+    const deleted = await deleteAdminSchool('sch-new');
+    expect(deleted.deleted).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(7);
   });
 });
